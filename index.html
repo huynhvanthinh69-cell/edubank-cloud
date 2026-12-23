@@ -941,7 +941,7 @@
       columns: 1, fontSize: 12,
       shuffleQ: true, shuffleOpt: true,
       includeKey: true, includeSol: false,
-      bankId: '', variants: [], previewIdx: 0
+      bankId: '', countMcq: null, countTf: null, countShort: null, variants: [], previewIdx: 0
     };
     var activeQuiz = null;
     var quizTimer = null;
@@ -1925,6 +1925,12 @@
     function renderPdfView(el) {
       var c = pdfConfig;
       var pool = state.questions.filter(function (q) { return !c.bankId || q.bankId === c.bankId; });
+      var availableMcq = pool.filter(function (q) { return q.type === 'mcq'; }).length;
+      var availableTf = pool.filter(function (q) { return q.type === 'tf'; }).length;
+      var availableShort = pool.filter(function (q) { return q.type === 'short'; }).length;
+      var countMcq = c.countMcq == null ? availableMcq : c.countMcq;
+      var countTf = c.countTf == null ? availableTf : c.countTf;
+      var countShort = c.countShort == null ? availableShort : c.countShort;
       var previewHtml = '';
       if (c.variants.length > 0) {
         var v = c.variants[c.previewIdx] || c.variants[0];
@@ -1979,6 +1985,15 @@
             '<div><label class="form-label">Số mã đề random</label><input class="input" type="number" min="1" max="12" value="' + c.variantCount + '" data-change="pdf-varcount" /></div>' +
             '<div><label class="form-label">Bố cục cột</label><select class="select" data-change="pdf-cols"><option value="1"' + (c.columns == 1 ? ' selected' : '') + '>1 cột</option><option value="2"' + (c.columns == 2 ? ' selected' : '') + '>2 cột (A4)</option></select></div>' +
             '<div><label class="form-label">Thời gian (phút)</label><input class="input" type="number" min="5" value="' + c.duration + '" data-change="pdf-dur" /></div>' +
+          '</div>' +
+          '<div class="card mb-3" style="background:#f8fafc;">' +
+            '<h3 class="card-title mb-2">Phân bổ số lượng câu hỏi</h3>' +
+            '<div class="grid grid-3">' +
+              '<div><label class="form-label">Trắc nghiệm (MCQ) — có ' + availableMcq + ' câu</label><input class="input" type="number" min="0" max="' + availableMcq + '" value="' + countMcq + '" data-change="pdf-count-mcq" /></div>' +
+              '<div><label class="form-label">Đúng / Sai — có ' + availableTf + ' câu</label><input class="input" type="number" min="0" max="' + availableTf + '" value="' + countTf + '" data-change="pdf-count-tf" /></div>' +
+              '<div><label class="form-label">Trả lời ngắn — có ' + availableShort + ' câu</label><input class="input" type="number" min="0" max="' + availableShort + '" value="' + countShort + '" data-change="pdf-count-short" /></div>' +
+            '</div>' +
+            '<div class="muted" style="margin-top:8px;">Tổng số câu trong mỗi mã đề: <b>' + (countMcq + countTf + countShort) + '</b></div>' +
           '</div>' +
           '<div class="row mb-3">' +
             '<label><input type="checkbox" ' + (c.shuffleQ ? 'checked' : '') + ' data-change="pdf-shq" /> Trộn câu hỏi</label>' +
@@ -2497,9 +2512,23 @@
       if (act === 'gen-pdf') {
         var pool = state.questions.filter(function (q) { return !pdfConfig.bankId || q.bankId === pdfConfig.bankId; });
         if (!pool.length) { toast('Ngân hàng nguồn chưa có câu hỏi!', 'warning'); return; }
+        var byMcq = pool.filter(function (q) { return q.type === 'mcq'; });
+        var byTf = pool.filter(function (q) { return q.type === 'tf'; });
+        var byShort = pool.filter(function (q) { return q.type === 'short'; });
+        var wantMcq = pdfConfig.countMcq == null ? byMcq.length : pdfConfig.countMcq;
+        var wantTf = pdfConfig.countTf == null ? byTf.length : pdfConfig.countTf;
+        var wantShort = pdfConfig.countShort == null ? byShort.length : pdfConfig.countShort;
+        if (wantMcq + wantTf + wantShort < 1) { toast('Hãy chọn ít nhất 1 câu hỏi!', 'warning'); return; }
+        if (wantMcq > byMcq.length || wantTf > byTf.length || wantShort > byShort.length) {
+          toast('Số câu yêu cầu vượt quá số câu hiện có trong ngân hàng!', 'warning'); return;
+        }
         pdfConfig.variants = [];
         for (var v = 0; v < pdfConfig.variantCount; v++) {
-          var qs = pdfConfig.shuffleQ ? shuffle(pool) : pool.slice();
+          var qs = []
+            .concat(shuffle(byMcq).slice(0, wantMcq))
+            .concat(shuffle(byTf).slice(0, wantTf))
+            .concat(shuffle(byShort).slice(0, wantShort));
+          if (pdfConfig.shuffleQ) qs = shuffle(qs);
           pdfConfig.variants.push({
             code: String(pdfConfig.startCode + v),
             questions: qs.map(function (q) {
@@ -2741,6 +2770,9 @@
       }
       else if (ch === 'pdf-bank') { pdfConfig.bankId = t.value; renderMain(); }
       else if (ch === 'pdf-varcount') pdfConfig.variantCount = Math.max(1, Math.min(12, Number(t.value) || 1));
+      else if (ch === 'pdf-count-mcq') pdfConfig.countMcq = Math.max(0, Number(t.value) || 0);
+      else if (ch === 'pdf-count-tf') pdfConfig.countTf = Math.max(0, Number(t.value) || 0);
+      else if (ch === 'pdf-count-short') pdfConfig.countShort = Math.max(0, Number(t.value) || 0);
       else if (ch === 'pdf-cols') { pdfConfig.columns = Number(t.value); renderMain(); }
       else if (ch === 'pdf-dur') pdfConfig.duration = Math.max(5, Number(t.value) || 45);
       else if (ch === 'pdf-shq') pdfConfig.shuffleQ = t.checked;
