@@ -2983,7 +2983,11 @@
             }, { merge: false }).catch(function (err) {
               console.error('Edubank cloud write failed:', err);
               const badge = document.getElementById('cloud-badge-text');
-              if (badge) badge.textContent = 'Lỗi đồng bộ Cloud';
+              const detail = String(err && (err.code || err.message) || 'unknown');
+              if (badge) {
+                badge.textContent = 'Lỗi Cloud: ' + detail;
+                badge.title = String(err && err.message || detail);
+              }
             });
           },
           createUser: async function (profile, password) {
