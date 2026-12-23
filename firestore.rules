@@ -18,15 +18,13 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-    // Ho so chi duoc doc boi Admin hoac chinh tai khoan do.
-    // Moi thao tac ghi/xoa tai khoan di qua Cloud Functions.
     match /users/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
-      allow write: if false;
+      allow create, update, delete: if isAdmin();
     }
 
     match /usernames/{username} {
-      allow read, write: if false;
+      allow read, create, update, delete: if isAdmin();
     }
 
     match /{document=**} {
