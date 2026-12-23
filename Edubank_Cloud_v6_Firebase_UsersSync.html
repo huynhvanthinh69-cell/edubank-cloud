@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Thi Trắc Nghiệm Nguyễn Duy Thịnh — Trường ĐH Y Khoa Phạm Ngọc Thạch</title>
+  <title>Thi Trắc Nghiệm Nguyễn Duy Thịnh</title>
 
   <!-- Global Error Boundary: Bắt lỗi JS và Promise để không chết âm thầm -->
   <script>
@@ -517,7 +517,7 @@
         <div class="brand-logo" aria-hidden="true">Y+</div>
         <div>
           <h1 class="login-title">Thi Trắc Nghiệm Nguyễn Duy Thịnh</h1>
-          <p class="login-sub">Sinh viên Trường Đại Học Y Khoa Phạm Ngọc Thạch</p>
+          <p class="login-sub">Hệ thống thi trắc nghiệm</p>
         </div>
       </div>
 
@@ -551,7 +551,7 @@
         <div class="sb-logo">Y+</div>
         <div style="min-width:0;">
           <div class="sb-title">Thi Trắc Nghiệm<br>Nguyễn Duy Thịnh</div>
-          <div class="sb-sub">ĐH Y Khoa Phạm Ngọc Thạch</div>
+          <div class="sb-sub">Hệ thống thi trắc nghiệm</div>
         </div>
       </div>
       <nav id="sidebar-nav" class="sb-nav"></nav>
@@ -586,7 +586,7 @@
       <main id="main-content"></main>
 
       <footer class="app-footer">
-        <strong>Thi Trắc Nghiệm Nguyễn Duy Thịnh</strong> — Sinh viên Trường Đại Học Y Khoa Phạm Ngọc Thạch
+        <strong>Thi Trắc Nghiệm Nguyễn Duy Thịnh</strong> — Hệ thống thi trắc nghiệm
       </footer>
     </div>
   </div>
@@ -781,7 +781,7 @@
     function buildSeedUsers() {
       var now = new Date().toISOString();
       return [
-        { id: 'u_admin', username: 'chubby', password: '123456thinh', fullName: 'Nguyễn Duy Thịnh', role: 'admin', className: 'ĐH Y Khoa PNT', active: true, createdAt: now },
+        { id: 'u_admin', username: 'chubby', password: '123456thinh', fullName: 'Nguyễn Duy Thịnh', role: 'admin', className: 'Y khoa', active: true, createdAt: now },
         { id: 'u_teacher', username: 'giaovien', password: '123456', fullName: 'TS. BS Nguyễn Minh', role: 'teacher', className: 'Bộ môn Y cơ sở', active: true, createdAt: now },
         { id: 'u_student', username: 'hocsinh', password: '123456', fullName: 'Trần Hoàng Nam', role: 'student', className: 'Y2025A', active: true, createdAt: now }
       ];
@@ -982,7 +982,7 @@
             if (!Array.isArray(p.exams)) p.exams = [];
             if (!Array.isArray(p.attempts)) p.attempts = [];
             if (!p.users.some(function (u) { return u.username === 'chubby'; })) {
-              p.users.unshift({ id: 'u_admin', username: 'chubby', password: '123456thinh', fullName: 'Nguyễn Duy Thịnh', role: 'admin', className: 'ĐH Y Khoa PNT', active: true });
+              p.users.unshift({ id: 'u_admin', username: 'chubby', password: '123456thinh', fullName: 'Nguyễn Duy Thịnh', role: 'admin', className: 'Y khoa', active: true });
             }
             return p;
           }
@@ -1251,7 +1251,7 @@
       try {
         if (uname === 'chubby' && window.__NDT_FIREBASE_ADMIN_SIGNIN) {
           await window.__NDT_FIREBASE_ADMIN_SIGNIN(pass);
-          found = { id: 'u_admin', username: 'chubby', fullName: 'Nguyễn Duy Thịnh', role: 'admin', className: 'ĐH Y Khoa PNT', active: true };
+          found = { id: 'u_admin', username: 'chubby', fullName: 'Nguyễn Duy Thịnh', role: 'admin', className: 'Y khoa', active: true };
         } else if (window.__NDT_FIREBASE_USER_SIGNIN) {
           found = await window.__NDT_FIREBASE_USER_SIGNIN(uname, pass);
         } else {
