@@ -2997,7 +2997,9 @@
           }
         });
 
-        // Danh sách hồ sơ chỉ được Admin đăng ký listener sau khi xác thực quyền.\n\n        fbDbMod.onSnapshot(stateDoc, function (snap) {
+        // Danh sách hồ sơ chỉ được Admin đăng ký listener sau khi xác thực quyền.
+
+        fbDbMod.onSnapshot(stateDoc, function (snap) {
           if (!snap.exists()) return;
           const record = snap.data();
           if (!record || !record.payload || typeof record.payload !== 'object') return;
