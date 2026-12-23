@@ -1322,7 +1322,11 @@
         ];
       }
       if (role === 'teacher') {
-        return [{ id: 'bank', label: 'Ngân hàng đề & Sơ đồ cây', icon: 'tree' }];
+        return [
+          { id: 'bank', label: 'Ngân hàng đề & Sơ đồ cây', icon: 'tree' },
+          { id: 'pdf', label: 'Tạo đề & In PDF Random', icon: 'pdf' },
+          { id: 'exams_admin', label: 'Quản lý Kỳ thi Online', icon: 'exam' }
+        ];
       }
       return [
         { id: 'student_exams', label: 'Kỳ thi Online', icon: 'exam' },
