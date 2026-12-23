@@ -2952,20 +2952,48 @@
             });
           },
           createUser: async function (profile, password) {
-            const fn = fbDbMod.httpsCallable ? null : null;
-            const functionsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
-            const call = functionsMod.httpsCallable(functionsMod.getFunctions(app, 'asia-southeast1'), 'adminCreateUser');
-            return (await call({ profile: profile, password: password })).data;
+            if (!auth.currentUser) throw new Error('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+            const username = String(profile.username || '').trim().toLowerCase();
+            if (!/^[a-z0-9._-]{3,32}$/.test(username)) throw new Error('Tên đăng nhập chỉ gồm chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang (3–32 ký tự).');
+            const usernameRef = fbDbMod.doc(db, 'usernames', username);
+            const existing = await fbDbMod.getDoc(usernameRef);
+            if (existing.exists()) throw new Error('Tên đăng nhập đã tồn tại.');
+            const secondaryApp = fbAppMod.initializeApp(cfg, 'edubank-user-provisioner');
+            const secondaryAuth = fbAuthMod.getAuth(secondaryApp);
+            let createdUser = null;
+            try {
+              const credential = await fbAuthMod.createUserWithEmailAndPassword(secondaryAuth, username + '@edubank.local', password);
+              createdUser = credential.user;
+              const cleanProfile = {
+                username: username,
+                fullName: String(profile.fullName || username).trim(),
+                role: profile.role === 'teacher' ? 'teacher' : 'student',
+                className: String(profile.className || '').trim(),
+                active: true,
+                createdAt: fbDbMod.serverTimestamp()
+              };
+              await fbDbMod.setDoc(fbDbMod.doc(db, 'users', createdUser.uid), cleanProfile);
+              await fbDbMod.setDoc(usernameRef, { uid: createdUser.uid });
+              await fbAuthMod.signOut(secondaryAuth);
+              return Object.assign({ id: createdUser.uid }, cleanProfile);
+            } catch (err) {
+              if (createdUser) { try { await fbAuthMod.deleteUser(createdUser); } catch (_) {} }
+              throw err;
+            }
           },
           setUserActive: async function (userId, active) {
-            const functionsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
-            const call = functionsMod.httpsCallable(functionsMod.getFunctions(app, 'asia-southeast1'), 'adminSetUserActive');
-            return (await call({ userId: userId, active: active })).data;
+            await fbDbMod.updateDoc(fbDbMod.doc(db, 'users', userId), { active: !!active, updatedAt: fbDbMod.serverTimestamp() });
+            return { success: true };
           },
           deleteUser: async function (userId) {
-            const functionsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
-            const call = functionsMod.httpsCallable(functionsMod.getFunctions(app, 'asia-southeast1'), 'adminDeleteUser');
-            return (await call({ userId: userId })).data;
+            const userRef = fbDbMod.doc(db, 'users', userId);
+            const userSnap = await fbDbMod.getDoc(userRef);
+            if (!userSnap.exists()) throw new Error('Không tìm thấy tài khoản.');
+            const profile = userSnap.data();
+            if (profile.role === 'admin') throw new Error('Không thể xóa tài khoản quản trị.');
+            await fbDbMod.deleteDoc(userRef);
+            if (profile.username) await fbDbMod.deleteDoc(fbDbMod.doc(db, 'usernames', profile.username));
+            return { success: true, authAccountRetained: true };
           }
         });
 
