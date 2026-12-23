@@ -2901,7 +2901,10 @@
       if (saved) {
         var parsed = JSON.parse(saved);
         var u = state.users.find(function (x) { return x.id === parsed.id && x.active !== false; });
-        if (u) {
+        // Khong tu khoi phuc phien Admin chi bang sessionStorage:
+        // Firebase Auth co the van la Anonymous, dan den permission-denied khi ghi Cloud.
+        // Admin phai dang nhap lai qua Firebase Email/Password de xac thuc dung tai khoan.
+        if (u && u.role !== 'admin') {
           currentUser = u;
           currentRoute = u.role === 'admin' ? 'dashboard' : (u.role === 'teacher' ? 'bank' : 'student_exams');
           enterApp();
