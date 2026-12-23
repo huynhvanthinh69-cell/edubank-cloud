@@ -2615,7 +2615,7 @@
               var pw = document.getElementById('mu-pw').value.trim();
               if (!fn || !un || !pw) { toast('Vui lòng nhập đầy đủ thông tin!', 'warning'); return false; }
               if (state.users.some(function (u) { return u.username === un; })) { toast('Tên đăng nhập đã tồn tại!', 'error'); return false; }
-              if (!cloudAPI || !cloudAPI.createUser) { toast('Cloud Functions chưa được triển khai. Chưa thể tạo tài khoản an toàn.', 'error'); return false; }
+              if (!cloudAPI || !cloudAPI.createUser) { toast('Firebase chưa sẵn sàng. Vui lòng tải lại trang và đăng nhập Admin.', 'error'); return false; }
               cloudAPI.createUser({ username: un, fullName: fn, role: document.getElementById('mu-rl').value, className: document.getElementById('mu-cl').value.trim(), active: true }, pw).then(function (created) {
                 state.users.push(created); saveState(true); toast('Đã tạo tài khoản và đồng bộ Cloud!'); renderMain();
               }).catch(function (err) { toast('Không tạo được tài khoản: ' + (err.message || err), 'error'); });
@@ -2627,7 +2627,7 @@
       if (act === 'toggle-user') {
         var u = state.users.find(function (x) { return x.id === id; });
         if (u) {
-          if (!cloudAPI || !cloudAPI.setUserActive) { toast('Cloud Functions chưa được triển khai.', 'error'); return; }
+          if (!cloudAPI || !cloudAPI.setUserActive) { toast('Firebase chưa sẵn sàng. Vui lòng tải lại trang và đăng nhập Admin.', 'error'); return; }
           cloudAPI.setUserActive(id, u.active === false).then(function () { toast('Đã cập nhật trạng thái tài khoản trên Cloud.'); }).catch(function (err) { toast('Lỗi cập nhật: ' + (err.message || err), 'error'); });
         }
         return;
@@ -2958,7 +2958,7 @@
             const usernameRef = fbDbMod.doc(db, 'usernames', username);
             const existing = await fbDbMod.getDoc(usernameRef);
             if (existing.exists()) throw new Error('Tên đăng nhập đã tồn tại.');
-            const secondaryApp = fbAppMod.initializeApp(cfg, 'edubank-user-provisioner');
+            const secondaryApp = fbAppMod.getApps().find(function (a) { return a.name === 'edubank-user-provisioner'; }) || fbAppMod.initializeApp(cfg, 'edubank-user-provisioner');
             const secondaryAuth = fbAuthMod.getAuth(secondaryApp);
             let createdUser = null;
             try {
