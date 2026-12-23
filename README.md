@@ -1,30 +1,24 @@
-# Edubank Cloud v6 — Firebase account sync
+# Edubank Cloud v6
 
-This repository contains the Edubank HTML app and its Firebase backend.
+## Firebase sync architecture
 
-## Included
-- Firestore real-time account profile sync in `users`.
-- Firebase Authentication credentials for teacher/student accounts.
-- Callable Cloud Functions for Admin-only create, disable/enable, and delete operations.
-- Firestore rules prevent browser-side writes to account profiles and username indexes.
-- Passwords are handled by Firebase Authentication and are never stored in Firestore.
+Edubank uses Firebase Authentication and Cloud Firestore for account profiles and shared learning data. Account provisioning is performed by the signed-in administrator in the browser using a secondary Firebase Auth app; no Cloud Functions or Cloud Build deployment is required.
 
-## Required one-time GitHub setup
-Create a GitHub Actions repository secret named:
+- User profile records live in `users/{uid}`.
+- Username-to-UID records live in `usernames/{username}`.
+- Account profile creation, activation/deactivation, and profile deletion require the authenticated admin profile in `admins/{uid}`.
+- Deleting a user removes their Firestore profile and username mapping. Firebase Authentication does not allow an administrator to delete another user's Auth identity from an ordinary client session, so the orphaned Auth identity may remain; without a profile, Edubank rejects its login. This is a limitation of the no-Cloud-Functions approach.
+- Shared banks/questions/exams remain in `appData/ndt_state_v6`.
 
-`FIREBASE_SERVICE_ACCOUNT_TRACNGHIEM_21466`
+## Deploy Firestore rules
 
-Its value must be the JSON key for a Google Cloud service account authorized to deploy Firebase Functions and Firestore Rules to project `tracnghiem-21466`.
+The GitHub Actions workflow `Deploy Edubank Firestore rules` deploys only Firestore rules. It does not deploy Cloud Functions and does not require Cloud Build.
 
-Then the workflow deploys automatically when files under `functions/`, `firestore.rules`, or `firebase.json` change. It can also be run manually from Actions.
+Repository secret required:
+- `FIREBASE_SERVICE_ACCOUNT_TRACNGHIEM_21466`: service-account JSON key with permission to deploy Firestore rules to project `tracnghiem-21466`.
 
-## Firebase requirements
-- Enable Email/Password and Anonymous sign-in in Firebase Authentication.
-- Ensure the Admin Firebase Auth user has `admins/{uid}` with `role: "admin"`.
-- Cloud Functions deployment may require the Firebase project to use the Blaze billing plan and have the required Google Cloud APIs enabled.
+## Firebase project
 
-## Important
-The HTML app is not fully operational for account CRUD until the Cloud Functions workflow succeeds. Do not remove the existing Admin document. Never put passwords in Firestore or commit service-account JSON keys to this repository.
+Project ID: `tracnghiem-21466`
 
-
-<!-- Trigger Firebase deployment workflow after credentials wiring fix. -->
+Enable Email/Password and Anonymous sign-in providers in Firebase Authentication. The app uses the existing Firebase web configuration in its HTML entry file.
