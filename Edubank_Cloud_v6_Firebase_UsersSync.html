@@ -1027,6 +1027,25 @@
       updateCloudBadge(true, 'Đám mây (Cloud)');
     };
 
+    // Module Firebase gọi hàm này để cập nhật danh sách tài khoản trong phạm vi ứng dụng.
+    window.__NDT_APPLY_CLOUD_USERS = function (profiles) {
+      var admin = state.users.find(function (u) { return u.username === 'chubby'; });
+      state.users = Array.isArray(profiles) ? profiles.slice() : [];
+      if (admin && !state.users.some(function (u) { return u.username === 'chubby'; })) state.users.unshift(admin);
+      if (currentUser && currentUser.username !== 'chubby') {
+        var latest = state.users.find(function (u) { return u.id === currentUser.id; });
+        if (!latest || latest.active === false) {
+          alert('Tài khoản đã bị xóa hoặc khóa bởi quản trị viên.');
+          sessionStorage.removeItem(SESSION_KEY);
+          location.reload();
+          return;
+        }
+        currentUser = latest;
+      }
+      saveState(true);
+      if (currentUser && !activeQuiz && currentRoute === 'users') renderMain();
+    };
+
     window.__NDT_APPLY_CLOUD_STATE = function (remote) {
       if (!remote || typeof remote !== 'object') return;
       // Lọc bỏ các id nằm trong pendingDeletes để không hồi sinh dữ liệu vừa xoá
@@ -2586,7 +2605,7 @@
           '<div class="form-group"><input id="mu-fn" class="input" placeholder="Họ và tên" /></div>' +
           '<div class="form-group"><input id="mu-un" class="input" placeholder="Tên đăng nhập" /></div>' +
           '<div class="form-group"><input id="mu-pw" class="input" placeholder="Mật khẩu" /></div>' +
-          '<div class="form-group"><select id="mu-rl" class="select"><option value="student">Học sinh</option><option value="teacher">Giảng viên</option><option value="admin">Admin</option></select></div>' +
+          '<div class="form-group"><select id="mu-rl" class="select"><option value="student">Học sinh</option><option value="teacher">Giảng viên</option></select></div>' +
           '<div class="form-group"><input id="mu-cl" class="input" placeholder="Lớp / Bộ môn" /></div>' +
           '<div class="row" style="justify-content:flex-end;"><button type="button" class="btn btn-soft" data-action="close-modal">Huỷ</button><button type="button" class="btn btn-primary" data-action="modal-confirm">Lưu tài khoản</button></div>',
           {
@@ -2891,6 +2910,15 @@
           const credential = await fbAuthMod.signInWithEmailAndPassword(auth, 'huynhvanthinh69@gmail.com', password);
           const adminSnap = await fbDbMod.getDoc(fbDbMod.doc(db, 'admins', credential.user.uid));
           if (!adminSnap.exists() || adminSnap.data().role !== 'admin') throw new Error('Tài khoản Firebase chưa được cấp quyền Admin.');
+          if (window.__NDT_USERS_UNSUBSCRIBE) window.__NDT_USERS_UNSUBSCRIBE();
+          window.__NDT_USERS_UNSUBSCRIBE = fbDbMod.onSnapshot(fbDbMod.collection(db, 'users'), function (snap) {
+            const profiles = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+            window.__NDT_APPLY_CLOUD_USERS && window.__NDT_APPLY_CLOUD_USERS(profiles);
+          }, function (err) {
+            console.error('Users realtime sync error:', err);
+            const badge = document.getElementById('cloud-badge-text');
+            if (badge) badge.textContent = 'Lỗi đồng bộ tài khoản';
+          });
           return credential.user;
         };
 
@@ -2941,22 +2969,7 @@
           }
         });
 
-        // Dong bo danh sach tai khoan thoi gian thuc. Mat khau khong duoc doc/ghi trong Firestore.
-        fbDbMod.onSnapshot(fbDbMod.collection(db, 'users'), function (snap) {
-          const profiles = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
-          const admin = state.users.find(function (u) { return u.username === 'chubby'; });
-          state.users = profiles;
-          if (admin && !state.users.some(function (u) { return u.username === 'chubby'; })) state.users.unshift(admin);
-          if (currentUser && currentUser.username !== 'chubby') {
-            const latest = state.users.find(function (u) { return u.id === currentUser.id; });
-            if (!latest || latest.active === false) { alert('Tài khoản đã bị xóa hoặc khóa bởi quản trị viên.'); location.reload(); return; }
-            currentUser = latest;
-          }
-          saveState(true);
-          if (currentUser && !activeQuiz && currentRoute === 'users') renderMain();
-        }, function (err) { console.error('Users realtime sync error:', err); });
-
-        fbDbMod.onSnapshot(stateDoc, function (snap) {
+        // Danh sách hồ sơ chỉ được Admin đăng ký listener sau khi xác thực quyền.\n\n        fbDbMod.onSnapshot(stateDoc, function (snap) {
           if (!snap.exists()) return;
           const record = snap.data();
           if (!record || !record.payload || typeof record.payload !== 'object') return;
