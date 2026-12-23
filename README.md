@@ -25,3 +25,6 @@ Then the workflow deploys automatically when files under `functions/`, `firestor
 
 ## Important
 The HTML app is not fully operational for account CRUD until the Cloud Functions workflow succeeds. Do not remove the existing Admin document. Never put passwords in Firestore or commit service-account JSON keys to this repository.
+
+
+<!-- Trigger Firebase deployment workflow after credentials wiring fix. -->
