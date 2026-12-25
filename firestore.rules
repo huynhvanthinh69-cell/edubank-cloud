@@ -15,6 +15,15 @@ service cloud.firestore {
     match /appData/{docId} {
       allow read: if signedIn();
       allow create, update, delete: if isAdmin();
+
+      // Ảnh được chia nhỏ thành tài liệu riêng để không vượt giới hạn 1 MiB/tài liệu.
+      match /mediaChunks/{chunkId} {
+        allow read: if signedIn();
+        allow create, update, delete: if isAdmin()
+          && request.resource.data.keys().hasAll(['mediaId', 'index', 'total', 'data'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 450000;
+      }
     }
 
     match /users/{uid} {
