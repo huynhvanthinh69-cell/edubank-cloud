@@ -989,6 +989,7 @@
     var importTab = 'manual';
     var qFilters = { search: '', type: '', level: '', hasImage: '' };
     var selectedQIds = {};
+    var moveTargetNodeId = '';
     var galleryTarget = null;
     var manualDraft = makeEmptyDraft();
     var exInput = '', exParsed = [];
@@ -1623,7 +1624,17 @@
                     '<option value="yes"' + (qFilters.hasImage === 'yes' ? ' selected' : '') + '>Chỉ câu có ảnh</option>' +
                   '</select>' +
                 '</div>' +
-                (Object.keys(selectedQIds).length ? '<button type="button" class="btn btn-danger btn-sm" data-action="bulk-del-q">Xoá ' + Object.keys(selectedQIds).length + ' câu</button>' : '') +
+                (Object.keys(selectedQIds).length ? (
+                  '<select class="select" style="width:auto;min-width:190px;padding:7px 9px;" data-change="move-q-target">' +
+                    '<option value="">Chọn ngân hàng / cấu trúc đích</option>' +
+                    getAllNodes().map(function (n) {
+                      var depth = Math.max(0, getPath(n.id).length - 1);
+                      return '<option value="' + esc(n.id) + '"' + (moveTargetNodeId === n.id ? ' selected' : '') + '>' + new Array(depth + 1).join('— ') + esc(n.name) + (n.isRoot ? ' [Ngân hàng]' : '') + '</option>';
+                    }).join('') +
+                  '</select>' +
+                  '<button type="button" class="btn btn-primary btn-sm" data-action="bulk-move-q">Di chuyển ' + Object.keys(selectedQIds).length + ' câu</button>' +
+                  '<button type="button" class="btn btn-danger btn-sm" data-action="bulk-del-q">Xoá ' + Object.keys(selectedQIds).length + ' câu</button>'
+                ) : '') +
               '</div>' +
               (filteredQs.length ? filteredQs.map(renderQuestionCard).join('') : '<div style="text-align:center;padding:28px;color:#3f6a5c;">Chưa có câu hỏi nào ở nhánh này.</div>') +
             '</div>' +
@@ -2518,6 +2529,30 @@
       if (act === 'map-reset') { mindmapZoom = 1; mindmapPan = { x: 10, y: 10 }; renderMain(); return; }
 
       if (act === 'import-tab') { importTab = target.getAttribute('data-tab'); renderMain(); return; }
+      if (act === 'bulk-move-q') {
+        var moveIds = Object.keys(selectedQIds);
+        var destination = getNodeById(moveTargetNodeId);
+        if (!moveIds.length) { toast('Hãy chọn ít nhất một câu hỏi!', 'warning'); return; }
+        if (!destination) { toast('Hãy chọn ngân hàng hoặc cấu trúc đích!', 'warning'); return; }
+        var destinationPath = getPath(destination.id);
+        var destinationBankId = destinationPath.length ? destinationPath[0].id : destination.id;
+        var movedCount = 0;
+        state.questions.forEach(function (q) {
+          if (selectedQIds[q.id]) {
+            q.nodeId = destination.id;
+            q.bankId = destinationBankId;
+            movedCount++;
+          }
+        });
+        selectedQIds = {};
+        moveTargetNodeId = '';
+        selectedNodeId = destination.id;
+        expandedNodes[destination.id] = true;
+        saveState();
+        toast('Đã di chuyển ' + movedCount + ' câu hỏi đến "' + destination.name + '"!');
+        renderMain();
+        return;
+      }
       if (act === 'bulk-del-q') {
         var count = Object.keys(selectedQIds).length;
         openConfirmModal('Xoá câu hỏi đã chọn?', 'Bạn sắp xoá <b>' + count + '</b> câu hỏi đã chọn.', 'Xoá ngay', function () {
@@ -2890,6 +2925,7 @@
       if (ch === 'toggle-desc') { includeDescendants = t.checked; renderMain(); }
       else if (ch === 'q-type') { qFilters.type = t.value; renderMain(); }
       else if (ch === 'q-level') { qFilters.level = t.value; renderMain(); }
+      else if (ch === 'move-q-target') { moveTargetNodeId = t.value; }
       else if (ch === 'q-has-image') { qFilters.hasImage = t.value; renderMain(); }
       else if (ch === 'sel-q') { var qid = t.getAttribute('data-id'); if (t.checked) selectedQIds[qid] = true; else delete selectedQIds[qid]; renderMain(); }
       else if (ch === 'm-node') manualDraft.nodeId = t.value;
