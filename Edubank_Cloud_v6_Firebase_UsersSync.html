@@ -2952,22 +2952,28 @@
       }
     });
 
-    // Dán ảnh Ctrl+V trong ô đề bài
+    // Dán ảnh Ctrl+V từ Clipboard vào câu hỏi đang soạn
     document.addEventListener('paste', function (e) {
-      if (!document.activeElement || document.activeElement.id !== 'manual-content') return;
+      var target = e.target || document.activeElement;
+      if (!target || target.id !== 'manual-content') return;
       var items = (e.clipboardData && e.clipboardData.items) || [];
+      var imageFile = null;
       for (var i = 0; i < items.length; i++) {
-        if (items[i].type.indexOf('image/') === 0) {
-          var file = items[i].getAsFile();
-          compressImage(file, function (err, res) {
-            if (err) return;
-            var mid = uid('img');
-            state.media.unshift({ id: mid, name: 'paste_' + Date.now() + '.jpg', dataUrl: res.dataUrl, width: res.width, height: res.height, sizeKB: res.sizeKB });
-            manualDraft.images.push({ id: uid('att'), imageId: mid, position: 'below', size: 65, caption: '' });
-            saveState(); toast('Đã dán ảnh từ Clipboard!'); renderMain();
-          });
+        if (items[i].type && items[i].type.indexOf('image/') === 0) {
+          imageFile = items[i].getAsFile();
+          if (imageFile) break;
         }
       }
+      if (!imageFile) return;
+      e.preventDefault();
+      compressImage(imageFile, function (err, res) {
+        if (err) { toast('Không thể đọc ảnh từ Clipboard!', 'error'); return; }
+        var mid = uid('img');
+        state.media.unshift({ id: mid, name: 'paste_' + Date.now() + '.jpg', dataUrl: res.dataUrl, width: res.width, height: res.height, sizeKB: res.sizeKB });
+        if (!manualDraft.images) manualDraft.images = [];
+        manualDraft.images.push({ id: uid('att'), imageId: mid, position: 'below', size: 65, caption: '' });
+        saveState(); toast('Đã dán ảnh từ Clipboard vào câu hỏi!'); renderMain();
+      });
     });
 
     // Kéo-thả cây & câu hỏi
