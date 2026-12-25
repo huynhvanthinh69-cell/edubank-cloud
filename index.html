@@ -3273,32 +3273,60 @@
         const fbAppMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
         const fbAuthMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
         const fbDbMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
-        const fbStorageMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js');
 
         const app = fbAppMod.getApps().length ? fbAppMod.getApp() : fbAppMod.initializeApp(cfg);
         const auth = fbAuthMod.getAuth(app);
         const db = fbDbMod.getFirestore(app);
-        const storage = fbStorageMod.getStorage(app);
-        const imageUploadJobs = new Map();
-        async function uploadEdubankImage(media) {
-          if (!media || !media.dataUrl) return media && media.url ? media.url : '';
-          if (media.url) return media.url;
-          const mediaId = String(media.id || ('img_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '_');
-          if (imageUploadJobs.has(mediaId)) return imageUploadJobs.get(mediaId);
-          const job = (async function () {
-            const fileName = String(media.name || 'image.jpg').replace(/[^a-zA-Z0-9._-]/g, '_').slice(-90);
-            const objectRef = fbStorageMod.ref(storage, 'edubank/media/' + mediaId + '_' + fileName);
-            const uploaded = await fbStorageMod.uploadString(objectRef, media.dataUrl, 'data_url', {
-              contentType: 'image/jpeg',
-              customMetadata: { mediaId: mediaId }
-            });
-            return await fbStorageMod.getDownloadURL(uploaded.ref);
-          })();
-          imageUploadJobs.set(mediaId, job);
-          try { return await job; }
-          finally { imageUploadJobs.delete(mediaId); }
-        }
         const stateDoc = fbDbMod.doc(db, 'appData', 'ndt_state_v6');
+        const IMAGE_CHUNK_SIZE = 450000;
+        const imageChunkJobs = new Map();
+        function safeMediaId(id) {
+          return String(id || ('img_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '_');
+        }
+        async function uploadImageChunks(media) {
+          if (!media || !media.dataUrl) return media;
+          const mediaId = safeMediaId(media.id);
+          if (imageChunkJobs.has(mediaId)) return imageChunkJobs.get(mediaId);
+          const job = (async function () {
+            const dataUrl = media.dataUrl;
+            const chunks = [];
+            for (let offset = 0; offset < dataUrl.length; offset += IMAGE_CHUNK_SIZE) {
+              chunks.push(dataUrl.slice(offset, offset + IMAGE_CHUNK_SIZE));
+            }
+            await Promise.all(chunks.map(function (chunk, index) {
+              const chunkRef = fbDbMod.doc(db, 'appData', 'ndt_state_v6', 'mediaChunks', mediaId + '_' + index);
+              return fbDbMod.setDoc(chunkRef, {
+                mediaId: mediaId,
+                index: index,
+                total: chunks.length,
+                data: chunk
+              });
+            }));
+            const clean = Object.assign({}, media, {
+              storageMode: 'firestore-chunks',
+              chunkCount: chunks.length
+            });
+            delete clean.dataUrl;
+            return clean;
+          })();
+          imageChunkJobs.set(mediaId, job);
+          try { return await job; }
+          finally { imageChunkJobs.delete(mediaId); }
+        }
+        async function hydrateImageChunks(media) {
+          if (!media || media.storageMode !== 'firestore-chunks' || !media.chunkCount) return media;
+          const mediaId = safeMediaId(media.id);
+          const refs = [];
+          for (let i = 0; i < media.chunkCount; i++) {
+            refs.push(fbDbMod.getDoc(fbDbMod.doc(db, 'appData', 'ndt_state_v6', 'mediaChunks', mediaId + '_' + i)));
+          }
+          const snaps = await Promise.all(refs);
+          const parts = snaps.map(function (snap, index) {
+            if (!snap.exists()) throw new Error('Thiếu dữ liệu ảnh ' + media.name + ' (phần ' + (index + 1) + ').');
+            return snap.data().data || '';
+          });
+          return Object.assign({}, media, { dataUrl: parts.join('') });
+        }
 
         // Ket noi an danh chi de tai du lieu ngan hang cong khai.
         if (!auth.currentUser) await fbAuthMod.signInAnonymously(auth);
@@ -3358,22 +3386,12 @@
               const safe = Object.assign({}, data);
               delete safe.users;
               delete safe.seeded;
-              // Ảnh được tải riêng lên Firebase Storage; Firestore chỉ lưu URL, không lưu chuỗi Base64.
-              safe.media = await Promise.all((Array.isArray(data.media) ? data.media : []).map(async function (media) {
-                const cloudMedia = Object.assign({}, media);
-                if (cloudMedia.dataUrl) {
-                  cloudMedia.url = cloudMedia.url || await uploadEdubankImage(cloudMedia);
-                  delete cloudMedia.dataUrl;
-                  // Giữ URL trên state hiện tại để những lần đồng bộ sau không tải ảnh lặp lại.
-                  const localMedia = (data.media || []).find(function (item) { return item.id === cloudMedia.id; });
-                  if (localMedia && cloudMedia.url) localMedia.url = cloudMedia.url;
-                }
-                return cloudMedia;
-              }));
+              // Ảnh được chia thành các tài liệu Firestore nhỏ để dùng được trên gói Spark.
+              safe.media = await Promise.all((Array.isArray(data.media) ? data.media : []).map(uploadImageChunks));
               await fbDbMod.setDoc(stateDoc, {
                 payload: safe,
                 updatedAt: fbDbMod.serverTimestamp(),
-                schemaVersion: 2
+                schemaVersion: 3
               }, { merge: false });
               const badge = document.getElementById('cloud-badge-text');
               if (badge) badge.textContent = 'Đám mây (Cloud)';
@@ -3446,13 +3464,25 @@
 
         // Danh sách hồ sơ chỉ được Admin đăng ký listener sau khi xác thực quyền.
 
-        fbDbMod.onSnapshot(stateDoc, function (snap) {
+        let cloudStateLoadSeq = 0;
+        fbDbMod.onSnapshot(stateDoc, async function (snap) {
           if (!snap.exists()) return;
           const record = snap.data();
           if (!record || !record.payload || typeof record.payload !== 'object') return;
+          const loadSeq = ++cloudStateLoadSeq;
           try {
+            const hydrated = Object.assign({}, record.payload);
+            hydrated.media = await Promise.all((Array.isArray(record.payload.media) ? record.payload.media : []).map(hydrateImageChunks));
+            if (loadSeq !== cloudStateLoadSeq) return;
             suppressLocal = true;
-            window.__NDT_APPLY_CLOUD_STATE && window.__NDT_APPLY_CLOUD_STATE(record.payload);
+            window.__NDT_APPLY_CLOUD_STATE && window.__NDT_APPLY_CLOUD_STATE(hydrated);
+          } catch (err) {
+            console.error('Edubank image chunks read failed:', err);
+            const badge = document.getElementById('cloud-badge-text');
+            if (badge) {
+              badge.textContent = 'Lỗi tải ảnh Cloud';
+              badge.title = String(err && err.message || err);
+            }
           } finally {
             suppressLocal = false;
           }
