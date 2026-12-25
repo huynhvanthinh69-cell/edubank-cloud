@@ -1087,6 +1087,16 @@
       if (currentUser && !activeQuiz && currentRoute === 'users') renderMain();
     };
 
+    window.__NDT_APPLY_CLOUD_ATTEMPTS = function (attempts) {
+      var incoming = Array.isArray(attempts) ? attempts : [];
+      var byId = {};
+      (state.attempts || []).forEach(function (a) { byId[a.id] = a; });
+      incoming.forEach(function (a) { byId[a.id] = a; });
+      state.attempts = Object.keys(byId).map(function (id) { return byId[id]; });
+      saveState(true);
+      if (currentUser && !activeQuiz && (currentRoute === 'student_history' || currentRoute === 'stats' || currentRoute === 'review')) renderMain();
+    };
+
     window.__NDT_APPLY_CLOUD_STATE = function (remote) {
       if (!remote || typeof remote !== 'object') return;
       // Lọc bỏ các id nằm trong pendingDeletes để không hồi sinh dữ liệu vừa xoá
@@ -2897,7 +2907,7 @@
     });
     document.addEventListener('mouseup', function () { isPanning = false; });
 
-    function submitQuiz() {
+    async function submitQuiz() {
       if (!activeQuiz) return;
       if (quizTimer) { clearInterval(quizTimer); quizTimer = null; }
       var qz = activeQuiz;
@@ -2926,8 +2936,19 @@
         return { content: q.content, userAns: uTxt, rightAns: rTxt, earned: earned, correct: correct, solution: q.solution || '' };
       });
       var att = { id: uid('att'), examId: qz.examId, examTitle: qz.examTitle, userId: currentUser.id, studentName: currentUser.fullName || currentUser.username, score: Number(score.toFixed(2)), tabSwitches: qz.tabSwitches || 0, durationSec: Math.max(1, qz.totalSec - qz.remainingSec), submittedAt: new Date().toISOString(), details: details };
-      state.attempts.push(att); activeQuiz = null; reviewAttemptId = att.id; saveState();
-      toast('Đã nộp bài! Điểm: ' + att.score + '/10'); navigate('review');
+      state.attempts.push(att); activeQuiz = null; reviewAttemptId = att.id; saveState(true);
+      if (cloudAPI && cloudAPI.saveAttempt) {
+        try {
+          await cloudAPI.saveAttempt(att);
+          toast('Đã nộp và lưu bài thi lên Cloud! Điểm: ' + att.score + '/10');
+        } catch (err) {
+          console.error('Attempt save failed:', err);
+          toast('Bài đã lưu trên thiết bị nhưng chưa lên Cloud: ' + (err.code || err.message || 'lỗi quyền'), 'error');
+        }
+      } else {
+        toast('Đã nộp bài trên thiết bị. Cloud chưa sẵn sàng.', 'warning');
+      }
+      navigate('review');
     }
 
     document.addEventListener('visibilitychange', function () {
@@ -2990,6 +3011,11 @@
           const credential = await fbAuthMod.signInWithEmailAndPassword(auth, 'huynhvanthinh69@gmail.com', password);
           const adminSnap = await fbDbMod.getDoc(fbDbMod.doc(db, 'admins', credential.user.uid));
           if (!adminSnap.exists() || adminSnap.data().role !== 'admin') throw new Error('Tài khoản Firebase chưa được cấp quyền Admin.');
+          if (window.__NDT_ATTEMPTS_UNSUBSCRIBE) window.__NDT_ATTEMPTS_UNSUBSCRIBE();
+          window.__NDT_ATTEMPTS_UNSUBSCRIBE = fbDbMod.onSnapshot(fbDbMod.collection(db, 'attempts'), function (snap) {
+            const rows = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+            window.__NDT_APPLY_CLOUD_ATTEMPTS && window.__NDT_APPLY_CLOUD_ATTEMPTS(rows);
+          }, function (err) { console.error('Attempts realtime sync error:', err); });
           if (window.__NDT_USERS_UNSUBSCRIBE) window.__NDT_USERS_UNSUBSCRIBE();
           window.__NDT_USERS_UNSUBSCRIBE = fbDbMod.onSnapshot(fbDbMod.collection(db, 'users'), function (snap) {
             const profiles = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
@@ -3010,12 +3036,24 @@
           if (!profileSnap.exists()) throw new Error('Không tìm thấy hồ sơ tài khoản trên Cloud.');
           const profile = profileSnap.data();
           if (profile.active === false) throw new Error('Tài khoản này đang bị tạm khóa.');
+          if (window.__NDT_ATTEMPTS_UNSUBSCRIBE) window.__NDT_ATTEMPTS_UNSUBSCRIBE();
+          const ownAttempts = fbDbMod.query(fbDbMod.collection(db, 'attempts'), fbDbMod.where('userId', '==', credential.user.uid));
+          window.__NDT_ATTEMPTS_UNSUBSCRIBE = fbDbMod.onSnapshot(ownAttempts, function (snap) {
+            const rows = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+            window.__NDT_APPLY_CLOUD_ATTEMPTS && window.__NDT_APPLY_CLOUD_ATTEMPTS(rows);
+          }, function (err) { console.error('Student attempts realtime sync error:', err); });
           return Object.assign({ id: credential.user.uid }, profile);
         };
 
         let suppressLocal = false;
         window.__NDT_ATTACH_CLOUD && window.__NDT_ATTACH_CLOUD({
           connected: true,
+          saveAttempt: async function (attempt) {
+            if (!auth.currentUser || auth.currentUser.isAnonymous) throw new Error('Bạn cần đăng nhập tài khoản trước khi nộp bài.');
+            if (String(attempt.userId) !== String(auth.currentUser.uid)) throw new Error('Tài khoản không khớp với bài làm.');
+            await fbDbMod.setDoc(fbDbMod.doc(db, 'attempts', attempt.id), attempt);
+            return true;
+          },
           pushState: function (data) {
             if (suppressLocal) return;
             const safe = Object.assign({}, data);
