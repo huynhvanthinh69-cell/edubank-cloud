@@ -1248,7 +1248,7 @@
       if (att.url) return att.url;
       if (att.imageId) {
         var m = findMedia(att.imageId);
-        if (m) return m.dataUrl;
+        if (m) return m.url || m.dataUrl || '';
       }
       return '';
     }
@@ -1303,12 +1303,12 @@
       });
       html = html.replace(/\[img:([^\]]+)\]/gi, function (_, name) {
         var m = findMedia(name);
-        if (m) return '<img src="' + esc(m.dataUrl) + '" class="q-img" alt="' + esc(m.name) + '" data-action="lightbox" data-src="' + esc(m.dataUrl) + '" data-cap="' + esc(m.name) + '" />';
+        if (m) return '<img src="' + esc(m.url || m.dataUrl || '') + '" class="q-img" alt="' + esc(m.name) + '" data-action="lightbox" data-src="' + esc(m.url || m.dataUrl || '') + '" data-cap="' + esc(m.name) + '" />';
         return '<span class="badge b-vd">[Ảnh: ' + esc(name.trim()) + ']</span>';
       });
       html = html.replace(/\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}/gi, function (_, name) {
         var m = findMedia(name);
-        if (m) return '<img src="' + esc(m.dataUrl) + '" class="q-img" alt="' + esc(m.name) + '" data-action="lightbox" data-src="' + esc(m.dataUrl) + '" data-cap="' + esc(m.name) + '" />';
+        if (m) return '<img src="' + esc(m.url || m.dataUrl || '') + '" class="q-img" alt="' + esc(m.name) + '" data-action="lightbox" data-src="' + esc(m.url || m.dataUrl || '') + '" data-cap="' + esc(m.name) + '" />';
         return '<span class="badge b-vd">[Ảnh LaTeX: ' + esc(name.trim()) + ']</span>';
       });
       // Hỗ trợ chữ đậm bằng cú pháp **...** (được tạo từ Ctrl+B trong ô soạn câu hỏi).
@@ -1974,7 +1974,7 @@
         '<div class="media-grid">' +
           state.media.map(function (m) {
             return '<div class="media-card">' +
-              '<img src="' + esc(m.dataUrl) + '" class="media-thumb" data-action="lightbox" data-src="' + esc(m.dataUrl) + '" data-cap="' + esc(m.name) + '" />' +
+              '<img src="' + esc(m.url || m.dataUrl || '') + '" class="media-thumb" data-action="lightbox" data-src="' + esc(m.url || m.dataUrl || '') + '" data-cap="' + esc(m.name) + '" />' +
               '<div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + esc(m.name) + '">' + esc(m.name) + '</div>' +
               '<div class="row between" style="gap:4px;">' +
                 '<button type="button" class="btn btn-xs btn-soft" data-action="copy-tag" data-name="' + esc(m.name) + '">Chép thẻ</button>' +
@@ -2664,7 +2664,7 @@
         galleryTarget = target.getAttribute('data-target');
         openModal('<h3 class="card-title mb-3">Chọn ảnh từ Kho ảnh</h3><div class="media-grid">' +
           state.media.map(function (m) {
-            return '<button type="button" class="media-card" style="cursor:pointer;" data-action="pick-gallery" data-id="' + esc(m.id) + '"><img src="' + esc(m.dataUrl) + '" class="media-thumb" /><div style="font-size:11px;font-weight:700;">' + esc(m.name) + '</div></button>';
+            return '<button type="button" class="media-card" style="cursor:pointer;" data-action="pick-gallery" data-id="' + esc(m.id) + '"><img src="' + esc(m.url || m.dataUrl || '') + '" class="media-thumb" /><div style="font-size:11px;font-weight:700;">' + esc(m.name) + '</div></button>';
           }).join('') + '</div>', { wide: true });
         return;
       }
@@ -3273,10 +3273,31 @@
         const fbAppMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
         const fbAuthMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
         const fbDbMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+        const fbStorageMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js');
 
         const app = fbAppMod.getApps().length ? fbAppMod.getApp() : fbAppMod.initializeApp(cfg);
         const auth = fbAuthMod.getAuth(app);
         const db = fbDbMod.getFirestore(app);
+        const storage = fbStorageMod.getStorage(app);
+        const imageUploadJobs = new Map();
+        async function uploadEdubankImage(media) {
+          if (!media || !media.dataUrl) return media && media.url ? media.url : '';
+          if (media.url) return media.url;
+          const mediaId = String(media.id || ('img_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '_');
+          if (imageUploadJobs.has(mediaId)) return imageUploadJobs.get(mediaId);
+          const job = (async function () {
+            const fileName = String(media.name || 'image.jpg').replace(/[^a-zA-Z0-9._-]/g, '_').slice(-90);
+            const objectRef = fbStorageMod.ref(storage, 'edubank/media/' + mediaId + '_' + fileName);
+            const uploaded = await fbStorageMod.uploadString(objectRef, media.dataUrl, 'data_url', {
+              contentType: 'image/jpeg',
+              customMetadata: { mediaId: mediaId }
+            });
+            return await fbStorageMod.getDownloadURL(uploaded.ref);
+          })();
+          imageUploadJobs.set(mediaId, job);
+          try { return await job; }
+          finally { imageUploadJobs.delete(mediaId); }
+        }
         const stateDoc = fbDbMod.doc(db, 'appData', 'ndt_state_v6');
 
         // Ket noi an danh chi de tai du lieu ngan hang cong khai.
@@ -3331,16 +3352,32 @@
             await fbDbMod.setDoc(fbDbMod.doc(db, 'attempts', attempt.id), attempt);
             return true;
           },
-          pushState: function (data) {
+          pushState: async function (data) {
             if (suppressLocal) return;
-            const safe = Object.assign({}, data);
-            delete safe.users;
-            delete safe.seeded;
-            return fbDbMod.setDoc(stateDoc, {
-              payload: safe,
-              updatedAt: fbDbMod.serverTimestamp(),
-              schemaVersion: 1
-            }, { merge: false }).catch(function (err) {
+            try {
+              const safe = Object.assign({}, data);
+              delete safe.users;
+              delete safe.seeded;
+              // Ảnh được tải riêng lên Firebase Storage; Firestore chỉ lưu URL, không lưu chuỗi Base64.
+              safe.media = await Promise.all((Array.isArray(data.media) ? data.media : []).map(async function (media) {
+                const cloudMedia = Object.assign({}, media);
+                if (cloudMedia.dataUrl) {
+                  cloudMedia.url = cloudMedia.url || await uploadEdubankImage(cloudMedia);
+                  delete cloudMedia.dataUrl;
+                  // Giữ URL trên state hiện tại để những lần đồng bộ sau không tải ảnh lặp lại.
+                  const localMedia = (data.media || []).find(function (item) { return item.id === cloudMedia.id; });
+                  if (localMedia && cloudMedia.url) localMedia.url = cloudMedia.url;
+                }
+                return cloudMedia;
+              }));
+              await fbDbMod.setDoc(stateDoc, {
+                payload: safe,
+                updatedAt: fbDbMod.serverTimestamp(),
+                schemaVersion: 2
+              }, { merge: false });
+              const badge = document.getElementById('cloud-badge-text');
+              if (badge) badge.textContent = 'Đám mây (Cloud)';
+            } catch (err) {
               console.error('Edubank cloud write failed:', err);
               const badge = document.getElementById('cloud-badge-text');
               const detail = String(err && (err.code || err.message) || 'unknown');
@@ -3348,7 +3385,7 @@
                 badge.textContent = 'Lỗi Cloud: ' + detail;
                 badge.title = String(err && err.message || detail);
               }
-            });
+            }
           },
           createUser: async function (profile, password) {
             if (!auth.currentUser) throw new Error('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
