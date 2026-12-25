@@ -3381,9 +3381,20 @@
               console.error('Edubank cloud write failed:', err);
               const badge = document.getElementById('cloud-badge-text');
               const detail = String(err && (err.code || err.message) || 'unknown');
+              const extra = String(err && (err.serverResponse || err.customData && err.customData.serverResponse || err.message) || '');
+              console.error('Edubank Cloud upload diagnostic:', {
+                code: err && err.code,
+                message: err && err.message,
+                serverResponse: err && err.serverResponse,
+                customData: err && err.customData,
+                bucket: cfg.storageBucket,
+                authEmail: auth.currentUser && auth.currentUser.email,
+                isAnonymous: auth.currentUser && auth.currentUser.isAnonymous
+              });
               if (badge) {
                 badge.textContent = 'Lỗi Cloud: ' + detail;
-                badge.title = String(err && err.message || detail);
+                badge.title = [detail, extra, 'Bucket: ' + cfg.storageBucket,
+                  'Đăng nhập: ' + (auth.currentUser && auth.currentUser.email || 'ẩn danh')].filter(Boolean).join(' | ');
               }
             }
           },
