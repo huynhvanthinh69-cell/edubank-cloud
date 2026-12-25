@@ -391,6 +391,7 @@
     .mm-v-col { display: flex; flex-direction: column; align-items: center; }
     .mm-v-children { display: flex; align-items: flex-start; gap: 16px; padding-top: 16px; border-top: 2.5px solid #10b981; margin-top: 16px; }
 
+    .pdf-section-title { font-weight:800; text-align:center; margin:12px 0 7px; padding:5px 8px; border-top:1px solid #111; border-bottom:1px solid #111; break-after:avoid; }
     .latex-table-wrap { width:100%; overflow-x:auto; margin:10px 0; }
     .latex-table { width:100%; border-collapse:collapse; border:1px solid #64748b; background:#fff; color:#111827; font-size:inherit; line-height:1.45; }
     .latex-table td { border:1px solid #64748b; padding:7px 10px; vertical-align:middle; min-width:38px; }
@@ -1005,7 +1006,7 @@
       subject: 'Giải phẫu – Sinh lý – Hóa sinh',
       duration: 45, variantCount: 2, startCode: 101,
       columns: 1, fontSize: 10,
-      shuffleQ: true, shuffleOpt: true,
+      shuffleQ: true, shuffleOpt: true, orderMode: 'random',
       includeKey: true, includeSol: false,
       bankId: '', excludedNodeIds: [], nodeCounts: {}, nodeTypeCounts: {}, scoreMode: 'equal', countMcq: null, countTf: null, countShort: null, variants: [], previewIdx: 0
     };
@@ -2094,7 +2095,16 @@
         '<button type="button" class="btn btn-primary btn-sm" style="margin-left:auto;" data-action="print-pdf">In / Lưu PDF (A4)</button>' +
         '<button type="button" class="btn btn-soft btn-sm" data-action="publish-pdf">Xuất bản thi Online</button></div>';
 
+        var sectionLabels = { mcq: 'Trắc nghiệm nhiều phương án lựa chọn', tf: 'Trắc nghiệm Đúng / Sai', short: 'Trả lời ngắn' };
+        var sectionIndex = 0;
         var qsHtml = v.questions.map(function (q, i) {
+          var sectionHeading = '';
+          if (c.orderMode === 'thpt' || q._sectionType) {
+            if (i === 0 || v.questions[i - 1]._sectionType !== q._sectionType) {
+              sectionIndex++;
+              sectionHeading = '<div class="pdf-section-title">PHẦN ' + sectionIndex + '. ' + esc(sectionLabels[q._sectionType || q.type] || '') + '</div>';
+            }
+          }
           var opts = '';
           if (q.type === 'mcq') {
             opts = '<div class="q-opts" style="margin-top:4px;">' + (q.options || []).map(function (o, oi) {
@@ -2107,7 +2117,7 @@
           } else {
             opts = '<div style="margin-top:4px;font-style:italic;">Đáp án: .........................</div>';
           }
-          return '<div class="pdf-q pdf-avoid" style="font-size:' + c.fontSize + 'pt;"><strong>Câu ' + (i + 1) + ':</strong> ' + renderStemHtml(q) + opts + '</div>';
+          return sectionHeading + '<div class="pdf-q pdf-avoid" style="font-size:' + c.fontSize + 'pt;"><strong>Câu ' + (i + 1) + ':</strong> ' + renderStemHtml(q) + opts + '</div>';
         }).join('');
 
         var keyHtml = c.includeKey ? '<div class="pdf-break"></div><div class="pdf-avoid"><h3>BẢNG ĐÁP ÁN — MÃ ĐỀ ' + v.code + '</h3><table class="tbl"><thead><tr><th>Câu</th><th>Đáp án</th>' + (c.includeSol ? '<th>Lời giải</th>' : '') + '</tr></thead><tbody>' +
@@ -2176,8 +2186,16 @@
             '</div>' +
             '<div class="muted" style="margin-top:8px;">Tổng số câu trong mỗi mã đề: <b>' + (countMcq + countTf + countShort) + '</b></div>' +
           '</div>' +
+          '<div class="card mb-3">' +
+            '<h3 class="card-title mb-2">Thứ tự các phần trong đề</h3>' +
+            '<select class="select" data-change="pdf-order-mode">' +
+              '<option value="random"' + (c.orderMode === 'random' ? ' selected' : '') + '>Ngẫu nhiên thứ tự các phần</option>' +
+              '<option value="thpt"' + (c.orderMode === 'thpt' ? ' selected' : '') + '>Theo cấu trúc đề thi THPT</option>' +
+            '</select>' +
+            '<div class="muted" style="margin-top:6px;">Ngẫu nhiên: các phần được xáo trộn vị trí. Theo THPT: MCQ → Đúng/Sai → Trả lời ngắn.</div>' +
+          '</div>' +
           '<div class="row mb-3">' +
-            '<label><input type="checkbox" ' + (c.shuffleQ ? 'checked' : '') + ' data-change="pdf-shq" /> Trộn câu hỏi</label>' +
+            '<label><input type="checkbox" ' + (c.shuffleQ ? 'checked' : '') + ' data-change="pdf-shq" /> Trộn câu hỏi trong từng phần</label>' +
             '<label><input type="checkbox" ' + (c.shuffleOpt ? 'checked' : '') + ' data-change="pdf-sho" /> Trộn đáp án</label>' +
             '<label><input type="checkbox" ' + (c.includeKey ? 'checked' : '') + ' data-change="pdf-key" /> Kèm bảng đáp án</label>' +
             '<label><input type="checkbox" ' + (c.includeSol ? 'checked' : '') + ' data-change="pdf-sol" /> Kèm lời giải</label>' +
@@ -2781,11 +2799,17 @@
         }
         pdfConfig.variants = [];
         for (var v = 0; v < pdfConfig.variantCount; v++) {
-          var qs = []
-            .concat(shuffle(byMcq).slice(0, wantMcq))
-            .concat(shuffle(byTf).slice(0, wantTf))
-            .concat(shuffle(byShort).slice(0, wantShort));
-          if (pdfConfig.shuffleQ) qs = shuffle(qs);
+          var selectedSections = [
+            { type: 'mcq', questions: shuffle(byMcq).slice(0, wantMcq) },
+            { type: 'tf', questions: shuffle(byTf).slice(0, wantTf) },
+            { type: 'short', questions: shuffle(byShort).slice(0, wantShort) }
+          ].filter(function (section) { return section.questions.length > 0; });
+          if (pdfConfig.orderMode === 'random') selectedSections = shuffle(selectedSections);
+          var qs = [];
+          selectedSections.forEach(function (section) {
+            var sectionQuestions = pdfConfig.shuffleQ ? shuffle(section.questions) : section.questions.slice();
+            sectionQuestions.forEach(function (q) { qs.push(Object.assign({}, q, { _sectionType: section.type })); });
+          });
           pdfConfig.variants.push({
             code: String(pdfConfig.startCode + v),
             questions: qs.map(function (q) {
@@ -3035,6 +3059,7 @@
         pdfConfig.variants = [];
       }
       else if (ch === 'pdf-score-mode') { pdfConfig.scoreMode = t.value; pdfConfig.variants = []; renderMain(); }
+      else if (ch === 'pdf-order-mode') { pdfConfig.orderMode = t.value; pdfConfig.variants = []; renderMain(); }
       else if (ch === 'pdf-varcount') pdfConfig.variantCount = Math.max(1, Math.min(12, Number(t.value) || 1));
       else if (ch === 'pdf-node-type-count') {
         var nodeId = t.getAttribute('data-node'), qType = t.getAttribute('data-qtype');
