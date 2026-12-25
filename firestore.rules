@@ -26,6 +26,19 @@ service cloud.firestore {
       allow read, create, update, delete: if isAdmin();
     }
 
+    // Ket qua thi duoc tach rieng: hoc sinh chi tao va doc bai cua chinh minh.
+    match /attempts/{attemptId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'userId', 'examId', 'examTitle', 'studentName',
+          'score', 'submittedAt', 'details'
+        ]);
+      allow update, delete: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
