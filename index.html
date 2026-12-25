@@ -1255,29 +1255,28 @@
     function renderLatexTabular(source) {
       var rows = source
         .replace(/\\hline/g, '')
-        .replace(/\\cline\\s*\\{[^}]*\\}/g, '')
-        .split(/\\\\\\s*/)
+        .replace(/\\cline\s*\{[^}]*\}/g, '')
+        .split(/\\\\\s*/)
         .map(function (row) { return row.trim(); })
         .filter(Boolean);
-      var colCount = Math.max(1, (spec.match(/[clr]/g) || []).length);
       var html = '<div class="latex-table-wrap"><table class="latex-table"><tbody>';
       rows.forEach(function (row) {
-        row = row.replace(/^\\s*\\hline\\s*/, '').replace(/\\s*\\hline\\s*$/, '').trim();
+        row = row.replace(/^\s*\\hline\s*/, '').replace(/\s*\\hline\s*$/, '').trim();
         if (!row) return;
-        var cells = row.split(/(?<!\\\\)&/);
+        var cells = row.split(/(?<!\\)&/);
         html += '<tr>';
         cells.forEach(function (cell) {
           cell = cell.trim();
           var colspan = 1, rowspan = 1, align = 'center';
-          var mc = cell.match(/^\\multicolumn\\s*\\{(\\d+)\\}\\s*\\{([^}]*)\\}\\s*\\{([\\s\\S]*)\\}$/);
+          var mc = cell.match(/^\\multicolumn\s*\{(\d+)\}\s*\{([^}]*)\}\s*\{([\s\S]*)\}$/);
           if (mc) {
             colspan = Math.max(1, Number(mc[1]) || 1);
             align = /l/.test(mc[2]) ? 'left' : (/r/.test(mc[2]) ? 'right' : 'center');
             cell = mc[3];
           }
-          var mr = cell.match(/^\\multirow\\s*\\{(\\d+)\\}\\s*\\{[^}]*\\}\\s*\\{([\\s\\S]*)\\}$/);
+          var mr = cell.match(/^\\multirow\s*\{(\d+)\}\s*\{[^}]*\}\s*\{([\s\S]*)\}$/);
           if (mr) { rowspan = Math.max(1, Number(mr[1]) || 1); cell = mr[2]; }
-          cell = cell.replace(/\\\\$/g, '').replace(/\\hline/g, '').trim();
+          cell = cell.replace(/\\\\$/, '').replace(/\\hline/g, '').trim();
           var attrs = (colspan > 1 ? ' colspan="' + colspan + '"' : '') +
             (rowspan > 1 ? ' rowspan="' + rowspan + '"' : '') +
             ' style="text-align:' + align + ';"';
