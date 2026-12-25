@@ -1291,7 +1291,7 @@
     function formatText(raw) {
       if (!raw) return '';
       var tables = [];
-      raw = String(raw).replace(/\\begin\\{tabular\\}\\s*\\{([^}]*)\\}([\\s\\S]*?)\\end\\{tabular\\}/g, function (_, spec, body) {
+      raw = String(raw).replace(/\\begin\{tabular\}\s*\{([^}]*)\}([\s\S]*?)\\end\{tabular\}/g, function (_, spec, body) {
         var token = '___LATEX_TABLE_' + tables.length + '___';
         tables.push(renderLatexTabular(body));
         return token;
