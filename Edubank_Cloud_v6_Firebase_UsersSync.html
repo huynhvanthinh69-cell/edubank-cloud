@@ -2170,7 +2170,6 @@
           return '<div class="q-card"><div class="row between mb-1"><b>Câu ' + (i + 1) + '</b><span class="badge ' + (d.correct ? 'b-green' : 'b-red') + '">' + (d.correct ? 'Đúng' : 'Sai') + ' (+' + Number(d.earned).toFixed(2) + 'đ)</span></div>' +
             '<div>' + formatText(d.content) + '</div>' +
             (d.type === 'mcq' && Array.isArray(d.options) ? '<div class="q-opts">' + d.options.map(function (op, oi) {
-              var isRight = oi === d.options.indexOf(d.options[0]) && false;
               var rightLetter = String(d.rightAns || '').trim().toUpperCase();
               var rightIdx = LETTERS.indexOf(rightLetter);
               return '<div class="q-opt ' + (oi === rightIdx ? 'correct' : '') + '" style="' + (oi === d.selectedIndex && oi !== rightIdx ? 'border-color:#dc2626;background:#fef2f2;' : '') + '"><b>' + LETTERS[oi] + '.</b> ' + formatText(op) + (oi === rightIdx ? ' ✓ Đáp án đúng' : (oi === d.selectedIndex ? ' ✗ Bạn chọn' : '')) + '</div>';
@@ -2964,7 +2963,7 @@
           var hit = 0;
           (q.statements || []).forEach(function (s, si) { if (arr[si] === s.isTrue) hit++; });
           var ratio = hit === 4 ? 1 : (hit === 3 ? 0.5 : (hit === 2 ? 0.25 : (hit === 1 ? 0.1 : 0)));
-          earned = perQ * ratio; correct = hit === 4;
+          earned = qz.scoreMode === 'thpt2025_math' ? ratio : perQ * ratio; correct = hit === 4;
           uTxt = hit + '/4 ý đúng'; rTxt = '4/4 ý đúng';
         } else {
           rTxt = String(q.shortAnswer || '').split('|')[0];
