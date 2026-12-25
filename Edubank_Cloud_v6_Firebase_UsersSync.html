@@ -544,6 +544,8 @@
       }
       #main-wrapper, #main-content { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
       .pdf-sheet { border: none !important; border-radius: 0 !important; padding: 0 !important; max-width: 100% !important; box-shadow: none !important; }
+      .pdf-sheet .q-img, .pdf-sheet img.q-img { width: auto !important; height: auto !important; max-width: 55% !important; max-height: 75mm !important; object-fit: contain !important; }
+      .pdf-sheet .q-fig { max-width: 55% !important; margin: 4px auto !important; }
       @page { size: A4; margin: 12mm 14mm; }
     }
   </style>
@@ -980,7 +982,7 @@
       title: 'ĐỀ KIỂM TRA HỌC PHẦN Y CƠ SỞ',
       subject: 'Giải phẫu – Sinh lý – Hóa sinh',
       duration: 45, variantCount: 2, startCode: 101,
-      columns: 1, fontSize: 12,
+      columns: 1, fontSize: 10,
       shuffleQ: true, shuffleOpt: true,
       includeKey: true, includeSol: false,
       bankId: '', excludedNodeIds: [], nodeCounts: {}, scoreMode: 'equal', countMcq: null, countTf: null, countShort: null, variants: [], previewIdx: 0
@@ -2049,6 +2051,7 @@
             '<div><label class="form-label">Ngân hàng nguồn</label><select class="select" data-change="pdf-bank"><option value="">Tất cả ngân hàng</option>' + state.banks.map(function (b) { return '<option value="' + esc(b.id) + '"' + (c.bankId === b.id ? ' selected' : '') + '>' + esc(b.name) + '</option>'; }).join('') + '</select></div>' +
             '<div><label class="form-label">Số mã đề random</label><input class="input" type="number" min="1" max="12" value="' + c.variantCount + '" data-change="pdf-varcount" /></div>' +
             '<div><label class="form-label">Bố cục cột</label><select class="select" data-change="pdf-cols"><option value="1"' + (c.columns == 1 ? ' selected' : '') + '>1 cột</option><option value="2"' + (c.columns == 2 ? ' selected' : '') + '>2 cột (A4)</option></select></div>' +
+            '<div><label class="form-label">Cỡ chữ khi in (pt)</label><input class="input" type="number" min="8" max="14" value="' + c.fontSize + '" data-change="pdf-font" /></div>' +
             '<div><label class="form-label">Thời gian (phút)</label><input class="input" type="number" min="5" value="' + c.duration + '" data-change="pdf-dur" /></div>' +
           '</div>' +
           '<div class="card mb-3">' +
@@ -2897,6 +2900,7 @@
       else if (ch === 'pdf-count-tf') pdfConfig.countTf = Math.max(0, Number(t.value) || 0);
       else if (ch === 'pdf-count-short') pdfConfig.countShort = Math.max(0, Number(t.value) || 0);
       else if (ch === 'pdf-cols') { pdfConfig.columns = Number(t.value); renderMain(); }
+      else if (ch === 'pdf-font') { pdfConfig.fontSize = Math.max(8, Math.min(14, Number(t.value) || 10)); renderMain(); }
       else if (ch === 'pdf-dur') pdfConfig.duration = Math.max(5, Number(t.value) || 45);
       else if (ch === 'pdf-shq') pdfConfig.shuffleQ = t.checked;
       else if (ch === 'pdf-sho') pdfConfig.shuffleOpt = t.checked;
