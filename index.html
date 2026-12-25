@@ -2655,9 +2655,9 @@
         var byMcq = pool.filter(function (q) { return q.type === 'mcq'; });
         var byTf = pool.filter(function (q) { return q.type === 'tf'; });
         var byShort = pool.filter(function (q) { return q.type === 'short'; });
-        var wantMcq = pdfConfig.countMcq == null ? byMcq.length : pdfConfig.countMcq;
-        var wantTf = pdfConfig.countTf == null ? byTf.length : pdfConfig.countTf;
-        var wantShort = pdfConfig.countShort == null ? byShort.length : pdfConfig.countShort;
+        var wantMcq = configuredNodeTypes.length ? byMcq.length : (pdfConfig.countMcq == null ? byMcq.length : pdfConfig.countMcq);
+        var wantTf = configuredNodeTypes.length ? byTf.length : (pdfConfig.countTf == null ? byTf.length : pdfConfig.countTf);
+        var wantShort = configuredNodeTypes.length ? byShort.length : (pdfConfig.countShort == null ? byShort.length : pdfConfig.countShort);
         if (wantMcq + wantTf + wantShort < 1) { toast('Hãy chọn ít nhất 1 câu hỏi!', 'warning'); return; }
         if (pdfConfig.scoreMode === 'thpt2025_math' && (wantMcq !== 12 || wantTf !== 4 || wantShort !== 6)) {
           toast('Mẫu THPT 2025 môn Toán yêu cầu 12 MCQ, 4 Đúng/Sai và 6 trả lời ngắn.', 'warning'); return;
