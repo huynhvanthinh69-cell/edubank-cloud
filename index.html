@@ -1853,7 +1853,7 @@
           '<button type="button" class="btn btn-primary btn-sm" data-action="parse-ex">Phân tích Code EX</button>' +
           (exParsed.length ? '<button type="button" class="btn btn-deep btn-sm" data-action="save-ex">Lưu ' + exParsed.length + ' câu vào nhánh đang chọn</button>' : '') +
         '</div>' +
-        (exParsed.length ? '<div class="mt-3">' + exParsed.map(function (p, i) { return '<div class="q-opt mb-2"><b>Câu ' + (i + 1) + ' (' + TYPE_LABELS[p.type] + '):</b> ' + formatText(p.content) + '</div>'; }).join('') + '</div>' : '') +
+        (exParsed.length ? '<div class="mt-3">' + exParsed.map(function (p, i) { return '<div class="q-opt mb-2"><b>Câu ' + (i + 1) + ' (' + TYPE_LABELS[p.type] + '):</b> ' + formatText(p.content) + (p.type === 'tf' ? '<div style="margin-top:6px;">' + (p.statements || []).map(function (s, j) { return '<div>' + String.fromCharCode(97 + j) + ') ' + formatText(s.text) + ' <b>(' + (s.isTrue ? 'Đúng' : 'Sai') + ')</b></div>'; }).join('') + '</div>' : '') + '</div>'; }).join('') + '</div>' : '') +
       '</div>';
     }
 
@@ -1956,18 +1956,26 @@
         var solM = blk.match(/Lời\s+giải\s*:\s*([\s\S]*)$/i);
         if (solM) { sol = solM[1].trim(); blk = blk.slice(0, solM.index).trim(); }
         var ansM = blk.match(/Đáp\s+án\s*:\s*([^\n]+)/i);
-        if (ansM && !/\*?[A-D]\./.test(blk)) {
+        if (ansM && !/\*?[A-D]\s*[.)]/.test(blk) && !/^\s*\*?[a-d]\s*[.)]/im.test(blk)) {
           res.push({ type: 'short', content: blk.slice(0, ansM.index).replace(/^Câu\s+\d+\s*[:.]\s*/i, '').trim(), shortAnswer: ansM[1].trim(), solution: sol });
           return;
         }
-        var stemLines = [], opts = [], corr = 0;
-        blk.split(/\r?\n/).forEach(function (line) {
-          var om = line.match(/^\s*(\*?)\s*([A-D])\s*[.)]\s*(.+)$/);
-          if (om) { if (om[1] === '*') corr = opts.length; opts.push(om[3].trim()); }
-          else stemLines.push(line);
+        var lines = blk.split(/\r?\n/), stemLines = [], opts = [], corr = 0, statements = [];
+        lines.forEach(function (line) {
+          var tfm = line.match(/^\s*(\*)?\s*([a-d])\s*[.)]\s*(.+)$/i);
+          var om = line.match(/^\s*(\*)?\s*([A-D])\s*[.)]\s*(.+)$/);
+          if (tfm && !om) {
+            statements.push({ text: tfm[3].trim(), isTrue: tfm[1] === '*' });
+          } else if (om) {
+            if (om[1] === '*') corr = opts.length;
+            opts.push(om[3].trim());
+          } else stemLines.push(line);
         });
-        if (opts.length >= 2) {
-          res.push({ type: 'mcq', content: stemLines.join('\n').replace(/^Câu\s+\d+\s*[:.]\s*/i, '').trim(), options: opts, correctIndex: corr, solution: sol });
+        var content = stemLines.join('\n').replace(/^Câu\s+\d+\s*[:.]\s*/i, '').trim();
+        if (statements.length >= 2) {
+          res.push({ type: 'tf', content: content, statements: statements, solution: sol });
+        } else if (opts.length >= 2) {
+          res.push({ type: 'mcq', content: content, options: opts, correctIndex: corr, solution: sol });
         }
       });
       return res;
@@ -2578,7 +2586,7 @@
         var tAz = selectedNodeId || state.banks[0].id;
         var pAz = getPath(tAz);
         azotaParsed.forEach(function (q) {
-          state.questions.unshift({ id: uid('q'), bankId: pAz[0] ? pAz[0].id : tAz, nodeId: tAz, level: 'TH', type: q.type, content: q.content, options: q.options || [], correctIndex: q.correctIndex || 0, shortAnswer: q.shortAnswer || '', solution: q.solution || '', createdBy: currentUser.username, createdAt: new Date().toISOString() });
+          state.questions.unshift({ id: uid('q'), bankId: pAz[0] ? pAz[0].id : tAz, nodeId: tAz, level: 'TH', type: q.type, content: q.content, options: q.options || [], correctIndex: q.correctIndex || 0, statements: q.statements || [], shortAnswer: q.shortAnswer || '', solution: q.solution || '', createdBy: currentUser.username, createdAt: new Date().toISOString() });
         });
         var nAz = azotaParsed.length; azotaParsed = []; azotaInput = ''; saveState(); toast('Đã lưu ' + nAz + ' câu Azota!'); renderMain(); return;
       }
