@@ -3308,10 +3308,10 @@
                 data: chunk
               });
             }));
-            const clean = Object.assign({}, media, {
-              storageMode: 'firestore-chunks',
-              chunkCount: chunks.length
-            });
+            // Đánh dấu ngay trên bản local để các lần lưu sau không ghi lại toàn bộ chunk.
+            media.storageMode = 'firestore-chunks';
+            media.chunkCount = chunks.length;
+            const clean = Object.assign({}, media);
             delete clean.dataUrl;
             return clean;
           })();
