@@ -543,10 +543,26 @@
         display: none !important;
       }
       #main-wrapper, #main-content { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
-      .pdf-sheet { border: none !important; border-radius: 0 !important; padding: 0 !important; max-width: 100% !important; box-shadow: none !important; }
-      .pdf-sheet .q-img, .pdf-sheet img.q-img { width: auto !important; height: auto !important; max-width: 75% !important; max-height: 95mm !important; object-fit: contain !important; }
-      .pdf-sheet .q-fig { max-width: 75% !important; margin: 4px auto !important; }
-      @page { size: A4; margin: 12mm 14mm; }
+      .pdf-sheet {
+        border: none !important; border-radius: 0 !important; padding: 0 !important;
+        max-width: 100% !important; box-shadow: none !important;
+        font-size: 10pt !important; line-height: 1.28 !important;
+      }
+      .pdf-sheet .pdf-q, .pdf-sheet .q-card {
+        font-size: 10pt !important; line-height: 1.28 !important;
+        margin-bottom: 7px !important; padding: 8px !important;
+        break-inside: avoid;
+      }
+      .pdf-sheet .q-opt { font-size: 9.5pt !important; padding: 5px 7px !important; }
+      .pdf-sheet .q-sol { font-size: 9pt !important; padding: 6px 8px !important; }
+      .pdf-sheet .q-img, .pdf-sheet img.q-img {
+        width: auto !important; height: auto !important;
+        max-width: 88% !important; max-height: 110mm !important;
+        object-fit: contain !important;
+      }
+      .pdf-sheet .q-fig { max-width: 92% !important; margin: 3px auto !important; }
+      .pdf-sheet .q-figcap { font-size: 9pt !important; }
+      @page { size: A4; margin: 10mm 12mm; }
     }
   </style>
 </head>
