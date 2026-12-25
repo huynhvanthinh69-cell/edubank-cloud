@@ -3284,7 +3284,13 @@
           return String(id || ('img_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '_');
         }
         async function uploadImageChunks(media) {
-          if (!media || !media.dataUrl) return media;
+          if (!media) return media;
+          if (media.storageMode === 'firestore-chunks' && media.chunkCount) {
+            const existing = Object.assign({}, media);
+            delete existing.dataUrl;
+            return existing;
+          }
+          if (!media.dataUrl) return media;
           const mediaId = safeMediaId(media.id);
           if (imageChunkJobs.has(mediaId)) return imageChunkJobs.get(mediaId);
           const job = (async function () {
