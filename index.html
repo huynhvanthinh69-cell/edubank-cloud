@@ -1260,6 +1260,8 @@
         if (m) return '<img src="' + esc(m.dataUrl) + '" class="q-img" alt="' + esc(m.name) + '" data-action="lightbox" data-src="' + esc(m.dataUrl) + '" data-cap="' + esc(m.name) + '" />';
         return '<span class="badge b-vd">[Ảnh LaTeX: ' + esc(name.trim()) + ']</span>';
       });
+      // Hỗ trợ chữ đậm bằng cú pháp **...** (được tạo từ Ctrl+B trong ô soạn câu hỏi).
+      html = html.replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>');
       return html.replace(/\n/g, '<br>');
     }
 
@@ -3011,6 +3013,31 @@
           } catch (err) { toast('File JSON không hợp lệ!', 'error'); }
         });
       }
+    });
+
+    // Ctrl+B: bọc phần văn bản đang chọn bằng **...** để hiển thị in đậm.
+    document.addEventListener('keydown', function (e) {
+      var ta = e.target;
+      if (!(e.ctrlKey || e.metaKey) || String(e.key).toLowerCase() !== 'b' || !ta || ta.id !== 'manual-content') return;
+      e.preventDefault();
+      var start = ta.selectionStart, end = ta.selectionEnd;
+      var value = ta.value;
+      if (start === end) {
+        ta.value = value.slice(0, start) + '****' + value.slice(end);
+        ta.setSelectionRange(start + 2, start + 2);
+      } else {
+        var selected = value.slice(start, end);
+        if (selected.slice(0, 2) === '**' && selected.slice(-2) === '**' && selected.length >= 4) {
+          selected = selected.slice(2, -2);
+        } else {
+          selected = '**' + selected + '**';
+        }
+        ta.value = value.slice(0, start) + selected + value.slice(end);
+        ta.setSelectionRange(start, start + selected.length);
+      }
+      manualDraft.content = ta.value;
+      var preview = document.getElementById('manual-preview');
+      if (preview) { preview.innerHTML = renderStemHtml(manualDraft); renderMath(preview); }
     });
 
     // Dán ảnh Ctrl+V từ Clipboard vào câu hỏi đang soạn
