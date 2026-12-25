@@ -404,6 +404,26 @@
     }
     .q-fig { display: inline-block; max-width: 100%; margin: 6px 4px; vertical-align: top; }
     .q-figcap { font-size: 11px; color: #047857; font-style: italic; text-align: center; margin-top: 2px; }
+    /* Hien thi anh dung ti le goc tren TOAN BO ung dung: ngan hang, xem truoc, phong thi, loi giai. */
+    .q-fig {
+      display: block !important;
+      width: auto !important;
+      max-width: 100% !important;
+      margin: 10px auto !important;
+      box-sizing: border-box;
+    }
+    .q-fig .q-img,
+    img.q-img {
+      display: block !important;
+      width: auto !important;
+      height: auto !important;
+      max-width: 100% !important;
+      max-height: min(65vh, 560px) !important;
+      object-fit: contain !important;
+      object-position: center center !important;
+      margin: 6px auto !important;
+    }
+    .q-card, .q-card * { min-width: 0; }
     .q-stem-right { display: flex; gap: 14px; align-items: flex-start; }
     @media (max-width: 640px) { .q-stem-right { flex-direction: column; } }
     .q-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
