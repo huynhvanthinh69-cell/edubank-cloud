@@ -2055,8 +2055,10 @@
             '<select class="select" data-change="pdf-score-mode">' +
               '<option value="equal"' + (c.scoreMode === 'equal' ? ' selected' : '') + '>Chia đều tổng 10 điểm cho số câu</option>' +
               '<option value="thpt2025_math"' + (c.scoreMode === 'thpt2025_math' ? ' selected' : '') + '>Mẫu tham khảo THPT 2025 môn Toán (12 MCQ × 0,25; 4 Đ/S × 1; 6 TLN × 0,5)</option>' +
+              '<option value="thpt2025_biology"' + (c.scoreMode === 'thpt2025_biology' ? ' selected' : '') + '>Mẫu THPT môn Sinh học (18 MCQ; 4 Đ/S; 6 trả lời ngắn)</option>' +
             '</select>' +
             '<div class="muted" style="margin-top:6px;">Mẫu THPT 2025 Toán yêu cầu đúng 12 câu MCQ, 4 câu Đúng/Sai và 6 câu trả lời ngắn (tổng 10 điểm).</div>' +
+            '<div class="muted" style="margin-top:6px;">Mẫu THPT Sinh học: 18 MCQ × 0,25; 4 câu Đúng/Sai (mỗi câu tối đa 1 điểm: đúng 1/2/3/4 ý được 0,1/0,25/0,5/1); 6 câu trả lời ngắn × 0,25. Tổng 10 điểm.</div>' +
           '</div>' +
           '<div class="card mb-3" style="background:#f8fafc;">' +
             '<h3 class="card-title mb-2">Phân bổ số lượng câu hỏi</h3>' +
@@ -2603,6 +2605,9 @@
         if (pdfConfig.scoreMode === 'thpt2025_math' && (wantMcq !== 12 || wantTf !== 4 || wantShort !== 6)) {
           toast('Mẫu THPT 2025 môn Toán yêu cầu 12 MCQ, 4 Đúng/Sai và 6 trả lời ngắn.', 'warning'); return;
         }
+        if (pdfConfig.scoreMode === 'thpt2025_biology' && (wantMcq !== 18 || wantTf !== 4 || wantShort !== 6)) {
+          toast('Mẫu THPT môn Sinh học yêu cầu 18 MCQ, 4 Đúng/Sai và 6 trả lời ngắn.', 'warning'); return;
+        }
         if (wantMcq > byMcq.length || wantTf > byTf.length || wantShort > byShort.length) {
           toast('Số câu yêu cầu vượt quá số câu hiện có trong ngân hàng!', 'warning'); return;
         }
@@ -2957,19 +2962,19 @@
         var earned = 0, correct = false, uTxt = 'Bỏ trống', rTxt = '';
         if (q.type === 'mcq') {
           rTxt = LETTERS[q.correctIndex];
-          if (ua !== undefined) { uTxt = LETTERS[ua]; if (ua === q.correctIndex) { earned = qz.scoreMode === 'thpt2025_math' ? 0.25 : perQ; correct = true; } }
+          if (ua !== undefined) { uTxt = LETTERS[ua]; if (ua === q.correctIndex) { earned = (qz.scoreMode === 'thpt2025_math' || qz.scoreMode === 'thpt2025_biology') ? 0.25 : perQ; correct = true; } }
         } else if (q.type === 'tf') {
           var arr = Array.isArray(ua) ? ua : [null, null, null, null];
           var hit = 0;
           (q.statements || []).forEach(function (s, si) { if (arr[si] === s.isTrue) hit++; });
           var ratio = hit === 4 ? 1 : (hit === 3 ? 0.5 : (hit === 2 ? 0.25 : (hit === 1 ? 0.1 : 0)));
-          earned = qz.scoreMode === 'thpt2025_math' ? ratio : perQ * ratio; correct = hit === 4;
+          earned = (qz.scoreMode === 'thpt2025_math' || qz.scoreMode === 'thpt2025_biology') ? ratio : perQ * ratio; correct = hit === 4;
           uTxt = hit + '/4 ý đúng'; rTxt = '4/4 ý đúng';
         } else {
           rTxt = String(q.shortAnswer || '').split('|')[0];
           var normU = String(ua || '').trim().replace(',', '.').toLowerCase();
           var valids = String(q.shortAnswer || '').split('|').map(function (x) { return x.trim().replace(',', '.').toLowerCase(); });
-          if (normU) { uTxt = ua; if (valids.indexOf(normU) !== -1) { earned = qz.scoreMode === 'thpt2025_math' ? 0.5 : perQ; correct = true; } }
+          if (normU) { uTxt = ua; if (valids.indexOf(normU) !== -1) { earned = qz.scoreMode === 'thpt2025_math' ? 0.5 : ((qz.scoreMode === 'thpt2025_biology') ? 0.25 : perQ); correct = true; } }
         }
         score += earned;
         return { type: q.type, content: q.content, options: q.type === 'mcq' ? (q.options || []).slice() : [], selectedIndex: q.type === 'mcq' ? ua : null, statements: q.type === 'tf' ? (q.statements || []).map(function (x) { return { text: x.text, isTrue: !!x.isTrue }; }) : [], userAns: uTxt, rightAns: rTxt, earned: earned, correct: correct, solution: q.solution || '' };
