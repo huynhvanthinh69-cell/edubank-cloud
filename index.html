@@ -391,6 +391,11 @@
     .mm-v-col { display: flex; flex-direction: column; align-items: center; }
     .mm-v-children { display: flex; align-items: flex-start; gap: 16px; padding-top: 16px; border-top: 2.5px solid #10b981; margin-top: 16px; }
 
+    .latex-table-wrap { width:100%; overflow-x:auto; margin:10px 0; }
+    .latex-table { width:100%; border-collapse:collapse; border:1px solid #64748b; background:#fff; color:#111827; font-size:inherit; line-height:1.45; }
+    .latex-table td { border:1px solid #64748b; padding:7px 10px; vertical-align:middle; min-width:38px; }
+    .latex-table tr:first-child td { font-weight:600; }
+    
     /* ========= QUESTIONS & IMAGES ========= */
     .q-card {
       border: 1px solid var(--border-soft); border-radius: 13px;
@@ -1247,9 +1252,57 @@
       return '';
     }
 
+    function renderLatexTabular(source) {
+      var match = source.match(/^\\s*([|clrmbp{}\\s0-9.]+)\\s*$/);
+      var spec = match ? match[1] : '';
+      var rows = source
+        .replace(/\\\\hline/g, '')
+        .replace(/\\\\cline\\s*\\{[^}]*\\}/g, '')
+        .split(/\\\\\\\\(?:\\s*)/)
+        .map(function (row) { return row.trim(); })
+        .filter(Boolean);
+      var colCount = Math.max(1, (spec.match(/[clr]/g) || []).length);
+      var html = '<div class="latex-table-wrap"><table class="latex-table"><tbody>';
+      rows.forEach(function (row) {
+        row = row.replace(/^\\s*\\\\hline\\s*/, '').replace(/\\s*\\\\hline\\s*$/, '').trim();
+        if (!row) return;
+        var cells = row.split(/(?<!\\\\)&/);
+        html += '<tr>';
+        cells.forEach(function (cell) {
+          cell = cell.trim();
+          var colspan = 1, rowspan = 1, align = 'center';
+          var mc = cell.match(/^\\\\multicolumn\\s*\\{(\\d+)\\}\\s*\\{([^}]*)\\}\\s*\\{([\\s\\S]*)\\}$/);
+          if (mc) {
+            colspan = Math.max(1, Number(mc[1]) || 1);
+            align = /l/.test(mc[2]) ? 'left' : (/r/.test(mc[2]) ? 'right' : 'center');
+            cell = mc[3];
+          }
+          var mr = cell.match(/^\\\\multirow\\s*\\{(\\d+)\\}\\s*\\{[^}]*\\}\\s*\\{([\\s\\S]*)\\}$/);
+          if (mr) { rowspan = Math.max(1, Number(mr[1]) || 1); cell = mr[2]; }
+          cell = cell.replace(/\\\\\\\\$/g, '').replace(/\\\\hline/g, '').trim();
+          var attrs = (colspan > 1 ? ' colspan="' + colspan + '"' : '') +
+            (rowspan > 1 ? ' rowspan="' + rowspan + '"' : '') +
+            ' style="text-align:' + align + ';"';
+          html += '<td' + attrs + '>' + esc(cell) + '</td>';
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table></div>';
+      return html;
+    }
+
     function formatText(raw) {
       if (!raw) return '';
+      var tables = [];
+      raw = String(raw).replace(/\\\\begin\\{tabular\\}\\s*\\{([^}]*)\\}([\\s\\S]*?)\\\\end\\{tabular\\}/g, function (_, spec, body) {
+        var token = '___LATEX_TABLE_' + tables.length + '___';
+        tables.push(renderLatexTabular(body.replace(/\\\\begin\\{tabular\\}\\s*\\{[^}]*\\}/, '')));
+        return token;
+      });
       var html = esc(raw);
+      tables.forEach(function (table, index) {
+        html = html.replace('___LATEX_TABLE_' + index + '___', table);
+      });
       html = html.replace(/\[img:([^\]]+)\]/gi, function (_, name) {
         var m = findMedia(name);
         if (m) return '<img src="' + esc(m.dataUrl) + '" class="q-img" alt="' + esc(m.name) + '" data-action="lightbox" data-src="' + esc(m.dataUrl) + '" data-cap="' + esc(m.name) + '" />';
