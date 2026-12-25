@@ -983,7 +983,7 @@
       columns: 1, fontSize: 12,
       shuffleQ: true, shuffleOpt: true,
       includeKey: true, includeSol: false,
-      bankId: '', countMcq: null, countTf: null, countShort: null, variants: [], previewIdx: 0
+      bankId: '', excludedNodeIds: [], scoreMode: 'equal', countMcq: null, countTf: null, countShort: null, variants: [], previewIdx: 0
     };
     var activeQuiz = null;
     var quizTimer = null;
@@ -1976,7 +1976,12 @@
     // ========= PDF, EXAMS, STATS, USERS, CLOUD =========
     function renderPdfView(el) {
       var c = pdfConfig;
-      var pool = state.questions.filter(function (q) { return !c.bankId || q.bankId === c.bankId; });
+      var excludedSet = {};
+      (c.excludedNodeIds || []).forEach(function (nid) { getDescendantIds(nid).forEach(function (x) { excludedSet[x] = true; }); });
+      var pool = state.questions.filter(function (q) {
+        var inBank = !c.bankId || q.bankId === c.bankId;
+        return inBank && !excludedSet[getQNodeId(q)];
+      });
       var availableMcq = pool.filter(function (q) { return q.type === 'mcq'; }).length;
       var availableTf = pool.filter(function (q) { return q.type === 'tf'; }).length;
       var availableShort = pool.filter(function (q) { return q.type === 'short'; }).length;
@@ -2037,6 +2042,21 @@
             '<div><label class="form-label">Số mã đề random</label><input class="input" type="number" min="1" max="12" value="' + c.variantCount + '" data-change="pdf-varcount" /></div>' +
             '<div><label class="form-label">Bố cục cột</label><select class="select" data-change="pdf-cols"><option value="1"' + (c.columns == 1 ? ' selected' : '') + '>1 cột</option><option value="2"' + (c.columns == 2 ? ' selected' : '') + '>2 cột (A4)</option></select></div>' +
             '<div><label class="form-label">Thời gian (phút)</label><input class="input" type="number" min="5" value="' + c.duration + '" data-change="pdf-dur" /></div>' +
+          '</div>' +
+          '<div class="card mb-3">' +
+            '<h3 class="card-title mb-2">Lọc cấu trúc câu hỏi</h3>' +
+            '<div class="muted mb-2">Chọn các chương / bài muốn loại khỏi đề. Chọn cấu trúc cha sẽ loại cả các nhánh con.</div>' +
+            '<div class="grid grid-3">' + getAllNodes().map(function (n) {
+              return '<label style="font-size:12px;"><input type="checkbox" data-change="pdf-exclude-node" data-node="' + esc(n.id) + '"' + ((c.excludedNodeIds || []).indexOf(n.id) >= 0 ? ' checked' : '') + ' /> ' + esc(n.name) + '</label>';
+            }).join('') + '</div>' +
+          '</div>' +
+          '<div class="card mb-3">' +
+            '<h3 class="card-title mb-2">Cách tính điểm</h3>' +
+            '<select class="select" data-change="pdf-score-mode">' +
+              '<option value="equal"' + (c.scoreMode === 'equal' ? ' selected' : '') + '>Chia đều tổng 10 điểm cho số câu</option>' +
+              '<option value="thpt2025_math"' + (c.scoreMode === 'thpt2025_math' ? ' selected' : '') + '>Mẫu tham khảo THPT 2025 môn Toán (12 MCQ × 0,25; 4 Đ/S × 1; 6 TLN × 0,5)</option>' +
+            '</select>' +
+            '<div class="muted" style="margin-top:6px;">Mẫu THPT 2025 Toán yêu cầu đúng 12 câu MCQ, 4 câu Đúng/Sai và 6 câu trả lời ngắn (tổng 10 điểm).</div>' +
           '</div>' +
           '<div class="card mb-3" style="background:#f8fafc;">' +
             '<h3 class="card-title mb-2">Phân bổ số lượng câu hỏi</h3>' +
@@ -2148,7 +2168,15 @@
         '<button type="button" class="btn btn-soft btn-sm mb-3" data-action="nav" data-route="' + (currentUser.role === 'student' ? 'student_history' : 'stats') + '">← Quay lại</button>' +
         (att.details || []).map(function (d, i) {
           return '<div class="q-card"><div class="row between mb-1"><b>Câu ' + (i + 1) + '</b><span class="badge ' + (d.correct ? 'b-green' : 'b-red') + '">' + (d.correct ? 'Đúng' : 'Sai') + ' (+' + Number(d.earned).toFixed(2) + 'đ)</span></div>' +
-            '<div>' + formatText(d.content) + '</div><div class="mt-2" style="font-size:12px;">Bạn trả lời: <b>' + esc(d.userAns) + '</b> • Đáp án đúng: <b style="color:#047857;">' + esc(d.rightAns) + '</b></div>' +
+            '<div>' + formatText(d.content) + '</div>' +
+            (d.type === 'mcq' && Array.isArray(d.options) ? '<div class="q-opts">' + d.options.map(function (op, oi) {
+              var isRight = oi === d.options.indexOf(d.options[0]) && false;
+              var rightLetter = String(d.rightAns || '').trim().toUpperCase();
+              var rightIdx = LETTERS.indexOf(rightLetter);
+              return '<div class="q-opt ' + (oi === rightIdx ? 'correct' : '') + '" style="' + (oi === d.selectedIndex && oi !== rightIdx ? 'border-color:#dc2626;background:#fef2f2;' : '') + '"><b>' + LETTERS[oi] + '.</b> ' + formatText(op) + (oi === rightIdx ? ' ✓ Đáp án đúng' : (oi === d.selectedIndex ? ' ✗ Bạn chọn' : '')) + '</div>';
+            }).join('') + '</div>' : '') +
+            (d.type === 'tf' && Array.isArray(d.statements) ? '<div class="mt-2">' + d.statements.map(function (st, si) { return '<div>' + TF_LETTERS[si] + ') ' + formatText(st.text) + ' — <b>' + (st.isTrue ? 'Đúng' : 'Sai') + '</b></div>'; }).join('') + '</div>' : '') +
+            '<div class="mt-2" style="font-size:12px;">Bạn trả lời: <b>' + esc(d.userAns) + '</b> • Đáp án đúng: <b style="color:#047857;">' + esc(d.rightAns) + '</b></div>' +
             (d.solution ? '<div class="q-sol"><b>Lời giải:</b> ' + formatText(d.solution) + '</div>' : '') + '</div>';
         }).join('');
     }
@@ -2562,7 +2590,9 @@
       }
 
       if (act === 'gen-pdf') {
-        var pool = state.questions.filter(function (q) { return !pdfConfig.bankId || q.bankId === pdfConfig.bankId; });
+        var excludedSet = {};
+        (pdfConfig.excludedNodeIds || []).forEach(function (nid) { getDescendantIds(nid).forEach(function (x) { excludedSet[x] = true; }); });
+        var pool = state.questions.filter(function (q) { return (!pdfConfig.bankId || q.bankId === pdfConfig.bankId) && !excludedSet[getQNodeId(q)]; });
         if (!pool.length) { toast('Ngân hàng nguồn chưa có câu hỏi!', 'warning'); return; }
         var byMcq = pool.filter(function (q) { return q.type === 'mcq'; });
         var byTf = pool.filter(function (q) { return q.type === 'tf'; });
@@ -2571,6 +2601,9 @@
         var wantTf = pdfConfig.countTf == null ? byTf.length : pdfConfig.countTf;
         var wantShort = pdfConfig.countShort == null ? byShort.length : pdfConfig.countShort;
         if (wantMcq + wantTf + wantShort < 1) { toast('Hãy chọn ít nhất 1 câu hỏi!', 'warning'); return; }
+        if (pdfConfig.scoreMode === 'thpt2025_math' && (wantMcq !== 12 || wantTf !== 4 || wantShort !== 6)) {
+          toast('Mẫu THPT 2025 môn Toán yêu cầu 12 MCQ, 4 Đúng/Sai và 6 trả lời ngắn.', 'warning'); return;
+        }
         if (wantMcq > byMcq.length || wantTf > byTf.length || wantShort > byShort.length) {
           toast('Số câu yêu cầu vượt quá số câu hiện có trong ngân hàng!', 'warning'); return;
         }
@@ -2603,7 +2636,7 @@
         if (!pdfConfig.variants.length) return;
         state.exams.unshift({
           id: uid('exam'), title: pdfConfig.title, subject: pdfConfig.subject, bankId: pdfConfig.bankId,
-          description: 'Đề thi xuất bản từ trình tạo đề PDF.', duration: pdfConfig.duration, status: 'open',
+          description: 'Đề thi xuất bản từ trình tạo đề PDF.', duration: pdfConfig.duration, scoreMode: pdfConfig.scoreMode || 'equal', status: 'open',
           maxAttempts: 3, questionIds: pdfConfig.variants[0].questions.map(function (q) { return q.id; }),
           createdBy: currentUser.username, createdAt: new Date().toISOString()
         });
@@ -2647,7 +2680,7 @@
         var ex2 = state.exams.find(function (x) { return x.id === id; }); if (!ex2) return;
         var qs2 = (ex2.questionIds || []).map(function (qid) { return state.questions.find(function (q) { return q.id === qid; }); }).filter(Boolean);
         if (!qs2.length) { toast('Kỳ thi chưa có câu hỏi!', 'warning'); return; }
-        activeQuiz = { examId: ex2.id, examTitle: ex2.title, questions: qs2, answers: {}, flagged: {}, tabSwitches: 0, totalSec: ex2.duration * 60, remainingSec: ex2.duration * 60 };
+        activeQuiz = { examId: ex2.id, examTitle: ex2.title, scoreMode: ex2.scoreMode || 'equal', questions: qs2, answers: {}, flagged: {}, tabSwitches: 0, totalSec: ex2.duration * 60, remainingSec: ex2.duration * 60 };
         if (quizTimer) clearInterval(quizTimer);
         quizTimer = setInterval(function () {
           if (!activeQuiz) return;
@@ -2821,6 +2854,13 @@
         }
       }
       else if (ch === 'pdf-bank') { pdfConfig.bankId = t.value; renderMain(); }
+      else if (ch === 'pdf-exclude-node') {
+        var nid = t.getAttribute('data-node');
+        var exIds = pdfConfig.excludedNodeIds || [];
+        pdfConfig.excludedNodeIds = t.checked ? (exIds.indexOf(nid) < 0 ? exIds.concat([nid]) : exIds) : exIds.filter(function (x) { return x !== nid; });
+        pdfConfig.variants = []; renderMain();
+      }
+      else if (ch === 'pdf-score-mode') { pdfConfig.scoreMode = t.value; pdfConfig.variants = []; renderMain(); }
       else if (ch === 'pdf-varcount') pdfConfig.variantCount = Math.max(1, Math.min(12, Number(t.value) || 1));
       else if (ch === 'pdf-count-mcq') pdfConfig.countMcq = Math.max(0, Number(t.value) || 0);
       else if (ch === 'pdf-count-tf') pdfConfig.countTf = Math.max(0, Number(t.value) || 0);
@@ -2918,7 +2958,7 @@
         var earned = 0, correct = false, uTxt = 'Bỏ trống', rTxt = '';
         if (q.type === 'mcq') {
           rTxt = LETTERS[q.correctIndex];
-          if (ua !== undefined) { uTxt = LETTERS[ua]; if (ua === q.correctIndex) { earned = perQ; correct = true; } }
+          if (ua !== undefined) { uTxt = LETTERS[ua]; if (ua === q.correctIndex) { earned = qz.scoreMode === 'thpt2025_math' ? 0.25 : perQ; correct = true; } }
         } else if (q.type === 'tf') {
           var arr = Array.isArray(ua) ? ua : [null, null, null, null];
           var hit = 0;
@@ -2930,10 +2970,10 @@
           rTxt = String(q.shortAnswer || '').split('|')[0];
           var normU = String(ua || '').trim().replace(',', '.').toLowerCase();
           var valids = String(q.shortAnswer || '').split('|').map(function (x) { return x.trim().replace(',', '.').toLowerCase(); });
-          if (normU) { uTxt = ua; if (valids.indexOf(normU) !== -1) { earned = perQ; correct = true; } }
+          if (normU) { uTxt = ua; if (valids.indexOf(normU) !== -1) { earned = qz.scoreMode === 'thpt2025_math' ? 0.5 : perQ; correct = true; } }
         }
         score += earned;
-        return { content: q.content, userAns: uTxt, rightAns: rTxt, earned: earned, correct: correct, solution: q.solution || '' };
+        return { type: q.type, content: q.content, options: q.type === 'mcq' ? (q.options || []).slice() : [], selectedIndex: q.type === 'mcq' ? ua : null, statements: q.type === 'tf' ? (q.statements || []).map(function (x) { return { text: x.text, isTrue: !!x.isTrue }; }) : [], userAns: uTxt, rightAns: rTxt, earned: earned, correct: correct, solution: q.solution || '' };
       });
       var att = { id: uid('att'), examId: qz.examId, examTitle: qz.examTitle, userId: currentUser.id, studentName: currentUser.fullName || currentUser.username, score: Number(score.toFixed(2)), tabSwitches: qz.tabSwitches || 0, durationSec: Math.max(1, qz.totalSec - qz.remainingSec), submittedAt: new Date().toISOString(), details: details };
       state.attempts.push(att); activeQuiz = null; reviewAttemptId = att.id; saveState(true);
