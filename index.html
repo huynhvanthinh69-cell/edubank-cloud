@@ -1001,6 +1001,7 @@
     var manualDraft = makeEmptyDraft();
     var exInput = '', exParsed = [];
     var azotaInput = '', azotaParsed = [];
+    var importBatchLevel = 'TH';
     var pdfConfig = {
       school: 'TRƯỜNG ĐẠI HỌC Y KHOA PHẠM NGỌC THẠCH',
       title: 'ĐỀ KIỂM TRA HỌC PHẦN Y CƠ SỞ',
@@ -1941,7 +1942,9 @@
         '<textarea class="textarea mono" rows="7" data-input="ex-input" placeholder="Dán mã LaTeX Code EX vào đây...">' + esc(exInput) + '</textarea>' +
         '<div class="row mt-2">' +
           '<button type="button" class="btn btn-primary btn-sm" data-action="parse-ex">Phân tích Code EX</button>' +
-          (exParsed.length ? '<button type="button" class="btn btn-deep btn-sm" data-action="save-ex">Lưu ' + exParsed.length + ' câu vào nhánh đang chọn</button>' : '') +
+          (exParsed.length ? '<select class="select" style="width:auto;min-width:145px;padding:6px 8px;" data-change="import-batch-level">' +
+            LEVELS.map(function (l) { return '<option value="' + l.code + '"' + (importBatchLevel === l.code ? ' selected' : '') + '>' + l.label + '</option>'; }).join('') +
+          '</select><button type="button" class="btn btn-deep btn-sm" data-action="save-ex">Lưu ' + exParsed.length + ' câu theo mức độ đã chọn</button>' : '') +
         '</div>' +
         (exParsed.length ? '<div class="mt-3">' + exParsed.map(function (p, i) { return '<div class="q-opt mb-2"><b>Câu ' + (i + 1) + ' (' + TYPE_LABELS[p.type] + '):</b> ' + formatText(p.content) + (p.type === 'tf' ? '<div style="margin-top:6px;">' + (p.statements || []).map(function (s, j) { return '<div>' + String.fromCharCode(97 + j) + ') ' + formatText(s.text) + ' <b>(' + (s.isTrue ? 'Đúng' : 'Sai') + ')</b></div>'; }).join('') + '</div>' : '') + '</div>'; }).join('') + '</div>' : '') +
       '</div>';
@@ -1959,7 +1962,9 @@
         '<textarea class="textarea" rows="7" data-input="azota-input" placeholder="Dán nội dung câu hỏi dạng Azota / Word...">' + esc(azotaInput) + '</textarea>' +
         '<div class="row mt-2">' +
           '<button type="button" class="btn btn-primary btn-sm" data-action="parse-azota">Phân tích Azota</button>' +
-          (azotaParsed.length ? '<button type="button" class="btn btn-deep btn-sm" data-action="save-azota">Lưu ' + azotaParsed.length + ' câu vào nhánh đang chọn</button>' : '') +
+          (azotaParsed.length ? '<select class="select" style="width:auto;min-width:145px;padding:6px 8px;" data-change="import-batch-level">' +
+            LEVELS.map(function (l) { return '<option value="' + l.code + '"' + (importBatchLevel === l.code ? ' selected' : '') + '>' + l.label + '</option>'; }).join('') +
+          '</select><button type="button" class="btn btn-soft btn-sm" data-action="apply-import-batch-level">Áp dụng cho tất cả</button><button type="button" class="btn btn-deep btn-sm" data-action="save-azota">Lưu ' + azotaParsed.length + ' câu</button>' : '') +
         '</div>' +
         (azotaParsed.length ? '<div class="mt-3">' + azotaParsed.map(function (p, i) {
           return '<div class="q-opt mb-2" style="padding:10px;">' +
@@ -2735,7 +2740,7 @@
         var tEx = selectedNodeId || state.banks[0].id;
         var pEx = getPath(tEx);
         exParsed.forEach(function (q) {
-          state.questions.unshift({ id: uid('q'), bankId: pEx[0] ? pEx[0].id : tEx, nodeId: tEx, level: 'TH', type: q.type, content: q.content, options: q.options || [], correctIndex: q.correctIndex || 0, statements: q.statements || [], shortAnswer: q.shortAnswer || '', solution: q.solution || '', createdBy: currentUser.username, createdAt: new Date().toISOString() });
+          state.questions.unshift({ id: uid('q'), bankId: pEx[0] ? pEx[0].id : tEx, nodeId: tEx, level: importBatchLevel, type: q.type, content: q.content, options: q.options || [], correctIndex: q.correctIndex || 0, statements: q.statements || [], shortAnswer: q.shortAnswer || '', solution: q.solution || '', createdBy: currentUser.username, createdAt: new Date().toISOString() });
         });
         var nEx = exParsed.length; exParsed = []; exInput = ''; saveState(); toast('Đã lưu ' + nEx + ' câu Code EX!'); renderMain(); return;
       }
@@ -2744,12 +2749,19 @@
         renderMain(); return;
       }
       if (act === 'parse-azota') { azotaParsed = parseAzotaText(azotaInput); toast('Tách được ' + azotaParsed.length + ' câu Azota.'); renderMain(); return; }
+      if (act === 'apply-import-batch-level') {
+        var appliedLevel = LEVEL_MAP[importBatchLevel] ? importBatchLevel : 'TH';
+        azotaParsed.forEach(function (q) { q.level = appliedLevel; });
+        toast('Đã áp dụng mức độ ' + LEVEL_MAP[appliedLevel].label + ' cho toàn bộ ' + azotaParsed.length + ' câu.');
+        renderMain();
+        return;
+      }
       if (act === 'save-azota') {
         if (!state.banks.length) { toast('Hãy tạo ngân hàng đề trước!', 'warning'); return; }
         var tAz = selectedNodeId || state.banks[0].id;
         var pAz = getPath(tAz);
         azotaParsed.forEach(function (q) {
-          state.questions.unshift({ id: uid('q'), bankId: pAz[0] ? pAz[0].id : tAz, nodeId: tAz, level: q.level || 'TH', type: q.type, content: q.content, options: q.options || [], correctIndex: q.correctIndex || 0, statements: q.statements || [], shortAnswer: q.shortAnswer || '', solution: q.solution || '', createdBy: currentUser.username, createdAt: new Date().toISOString() });
+          state.questions.unshift({ id: uid('q'), bankId: pAz[0] ? pAz[0].id : tAz, nodeId: tAz, level: q.level || importBatchLevel, type: q.type, content: q.content, options: q.options || [], correctIndex: q.correctIndex || 0, statements: q.statements || [], shortAnswer: q.shortAnswer || '', solution: q.solution || '', createdBy: currentUser.username, createdAt: new Date().toISOString() });
         });
         var nAz = azotaParsed.length; azotaParsed = []; azotaInput = ''; saveState(); toast('Đã lưu ' + nAz + ' câu Azota!'); renderMain(); return;
       }
@@ -3038,6 +3050,7 @@
       else if (ch === 'sel-q') { var qid = t.getAttribute('data-id'); if (t.checked) selectedQIds[qid] = true; else delete selectedQIds[qid]; renderMain(); }
       else if (ch === 'm-node') manualDraft.nodeId = t.value;
       else if (ch === 'm-level') manualDraft.level = t.value;
+      else if (ch === 'import-batch-level') { importBatchLevel = t.value; }
       else if (ch === 'azota-level') { var azIdx = Number(t.getAttribute('data-idx')); if (azotaParsed[azIdx]) azotaParsed[azIdx].level = t.value; }
       else if (ch === 'm-type') { manualDraft.type = t.value; renderMain(); }
       else if (ch === 'm-corr') manualDraft.correctIndex = Number(t.getAttribute('data-idx'));
