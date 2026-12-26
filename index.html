@@ -2852,6 +2852,8 @@
           var cfg = pdfConfig.nodeTypeCounts[nid] || {};
           return Number(cfg.mcq || 0) + Number(cfg.tf || 0) + Number(cfg.short || 0) > 0;
         });
+        // Ưu tiên cấu trúc con trước; cấu trúc cha chỉ lấy các câu còn lại để không chiếm mất hạn mức của bài con.
+        configuredNodeLevels.sort(function (a, b) { return getPath(b).length - getPath(a).length; });
         var pool = [], usedQuestionIds = {};
         if (configuredNodeLevels.length) {
           for (var nli = 0; nli < configuredNodeLevels.length; nli++) {
