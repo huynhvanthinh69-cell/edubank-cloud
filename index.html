@@ -1593,6 +1593,10 @@
         (includeDescendants ? getDescendantIds(activeId) : [activeId]).forEach(function (id) { allowedSet[id] = true; });
       }
 
+      var structureQs = state.questions.filter(function (q) {
+        return !allowedSet || !!allowedSet[getQNodeId(q)];
+      });
+
       var filteredQs = state.questions.filter(function (q) {
         if (allowedSet && !allowedSet[getQNodeId(q)]) return false;
         if (qFilters.type && q.type !== qFilters.type) return false;
@@ -1641,7 +1645,7 @@
                 '<div style="font-size:12.5px;">' + bcHtml + '</div>' +
                 '<label style="font-size:12px;font-weight:600;cursor:pointer;"><input type="checkbox" ' + (includeDescendants ? 'checked' : '') + ' data-change="toggle-desc" /> Gồm nhánh con</label>' +
               '</div>' +
-              '<div class="row">' +
+              '<div class="row" style="flex-wrap:wrap;align-items:center;">' +
                 '<span class="badge b-nb">NB: ' + stats.NB + '</span>' +
                 '<span class="badge b-th">TH: ' + stats.TH + '</span>' +
                 '<span class="badge b-vd">VD: ' + stats.VD + '</span>' +
@@ -1650,6 +1654,12 @@
                   '<input type="checkbox" data-change="select-all-q" ' + (filteredQs.length && filteredQs.every(function (q) { return !!selectedQIds[q.id]; }) ? 'checked' : '') + ' /> Chọn tất cả (' + filteredQs.length + ' câu)' +
                 '</label>' +
                 '<span style="font-size:12px;font-weight:700;">Hiển thị: ' + filteredQs.length + ' câu</span>' +
+                '<span style="width:100%;border-top:1px solid #e2e8f0;margin:4px 0;"></span>' +
+                '<span style="font-size:12px;font-weight:700;">Đổi mức độ toàn cấu trúc (' + structureQs.length + ' câu):</span>' +
+                '<select class="select" style="width:auto;min-width:140px;padding:6px 8px;" data-change="bulk-q-level">' +
+                  LEVELS.map(function (l) { return '<option value="' + l.code + '"' + (bulkTargetLevel === l.code ? ' selected' : '') + '>' + l.label + '</option>'; }).join('') +
+                '</select>' +
+                '<button type="button" class="btn btn-primary btn-sm" data-action="bulk-set-structure-level"' + (structureQs.length ? '' : ' disabled') + '>Áp dụng cho toàn cấu trúc</button>' +
               '</div>' +
             '</div>' +
 
@@ -2633,6 +2643,21 @@
         expandedNodes[destination.id] = true;
         saveState();
         toast('Đã di chuyển ' + movedCount + ' câu hỏi đến "' + destination.name + '"!');
+        renderMain();
+        return;
+      }
+      if (act === 'bulk-set-structure-level') {
+        var structureTargetLevel = LEVEL_MAP[bulkTargetLevel] ? bulkTargetLevel : 'TH';
+        var structureChanged = 0;
+        state.questions.forEach(function (q) {
+          if (!allowedSet || allowedSet[getQNodeId(q)]) {
+            q.level = structureTargetLevel;
+            structureChanged++;
+          }
+        });
+        selectedQIds = {};
+        saveState();
+        toast('Đã đổi mức độ ' + structureChanged + ' câu trong cấu trúc sang "' + LEVEL_MAP[structureTargetLevel].label + '".');
         renderMain();
         return;
       }
