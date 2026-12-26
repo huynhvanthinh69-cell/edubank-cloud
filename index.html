@@ -2186,7 +2186,8 @@
               var body = levels.map(function (lv) {
                 var cells = types.map(function (tp) {
                   var avail = nodePool.filter(function (q) { return q.type === tp.code && (q.level || 'TH') === lv.code; }).length;
-                  var chosen = Number((((c.nodeLevelTypeCounts || {})[n.id] || {})[tp.code] || {})[lv.code] || 0);
+                  var nodeLevelCfg = ((c.nodeLevelTypeCounts || {})[n.id] || {});
+                  var chosen = Number(((nodeLevelCfg[tp.code] || {})[lv.code]) || 0);
                   return '<td><span class="muted">' + avail + ' / </span><input class="input" style="max-width:66px;display:inline-block;" type="number" min="0" max="' + avail + '" value="' + chosen + '" data-change="pdf-node-level-count" data-node="' + esc(n.id) + '" data-qtype="' + tp.code + '" data-level="' + lv.code + '" /></td>';
                 }).join('');
                 return '<tr><td><b>' + lv.label + '</b></td>' + cells + '</tr>';
