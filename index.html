@@ -2186,7 +2186,7 @@
               var body = levels.map(function (lv) {
                 var cells = types.map(function (tp) {
                   var avail = nodePool.filter(function (q) { return q.type === tp.code && (q.level || 'TH') === lv.code; }).length;
-                  var chosen = Number((((((c.nodeLevelTypeCounts || {})[n.id] || {})[tp.code] || {})[lv.code]) || 0);
+                  var chosen = Number((((c.nodeLevelTypeCounts || {})[n.id] || {})[tp.code] || {})[lv.code] || 0);
                   return '<td><span class="muted">' + avail + ' / </span><input class="input" style="max-width:66px;display:inline-block;" type="number" min="0" max="' + avail + '" value="' + chosen + '" data-change="pdf-node-level-count" data-node="' + esc(n.id) + '" data-qtype="' + tp.code + '" data-level="' + lv.code + '" /></td>';
                 }).join('');
                 return '<tr><td><b>' + lv.label + '</b></td>' + cells + '</tr>';
@@ -2208,7 +2208,8 @@
             '<div class="muted" style="margin-top:6px;">Mẫu THPT Sinh học: 18 MCQ × 0,25; 4 câu Đúng/Sai (mỗi câu tối đa 1 điểm: đúng 1/2/3/4 ý được 0,1/0,25/0,5/1); 6 câu trả lời ngắn × 0,25. Tổng 10 điểm.</div>' +
           '</div>' +
           '<div class="card mb-3" style="background:#f8fafc;">' +
-            '<h3 class="card-title mb-2">Phân bổ số lượng câu hỏi</h3>' +
+            '<h3 class="card-title mb-2">Tổng số câu theo dạng (chỉ dùng khi không phân bổ ở từng cấu trúc)</h3>' +
+            '<div class="muted mb-2">Nếu đã nhập số câu ở bảng phân bổ từng cấu trúc/mức độ phía trên, hệ thống sẽ ưu tiên chính xác các chỉ tiêu đó và bỏ qua ba ô tổng bên dưới.</div>' +
             '<div class="grid grid-3">' +
               '<div><label class="form-label">Trắc nghiệm (MCQ) — có ' + availableMcq + ' câu</label><input class="input" type="number" min="0" max="' + availableMcq + '" value="' + countMcq + '" data-change="pdf-count-mcq" /></div>' +
               '<div><label class="form-label">Đúng / Sai — có ' + availableTf + ' câu</label><input class="input" type="number" min="0" max="' + availableTf + '" value="' + countTf + '" data-change="pdf-count-tf" /></div>' +
@@ -2857,7 +2858,9 @@
             var levelNodeId = configuredNodeLevels[nli], levelCfg = pdfConfig.nodeLevelTypeCounts[levelNodeId] || {};
             var levelDescendants = {}; getDescendantIds(levelNodeId).forEach(function (x) { levelDescendants[x] = true; });
             ['mcq','tf','short'].forEach(function (type) {
+              if (!pool) return;
               ['NB','TH','VD','VDC'].forEach(function (level) {
+                if (!pool) return;
                 var take = Number(((levelCfg[type] || {})[level]) || 0);
                 if (!take) return;
                 var candidates = basePool.filter(function (q) {
