@@ -1010,7 +1010,7 @@
       columns: 1, fontSize: 10,
       shuffleQ: true, shuffleOpt: true, orderMode: 'random',
       includeKey: true, includeSol: false,
-      bankId: '', excludedNodeIds: [], nodeCounts: {}, nodeTypeCounts: {}, scoreMode: 'equal', countMcq: null, countTf: null, countShort: null, variants: [], previewIdx: 0
+      bankId: '', selectedStructureId: '', structureAllocationEnabled: false, excludedNodeIds: [], nodeCounts: {}, nodeTypeCounts: {}, nodeLevelTypeCounts: {}, scoreMode: 'equal', countMcq: null, countTf: null, countShort: null, variants: [], previewIdx: 0
     };
     var activeQuiz = null;
     var quizTimer = null;
@@ -2176,27 +2176,35 @@
             '<div><label class="form-label">Thời gian (phút)</label><input class="input" type="number" min="5" value="' + c.duration + '" data-change="pdf-dur" /></div>' +
           '</div>' +
           '<div class="card mb-3">' +
-            '<h3 class="card-title mb-2">Phân bổ câu hỏi theo từng cấu trúc và mức độ</h3>' +
-            '<div class="muted mb-2">Nhập số câu cần lấy ở từng ô. Mỗi cấu trúc được phân bổ riêng theo dạng câu và mức độ NB, TH, VD, VDC. Cấu trúc cha bao gồm các bài con; câu đã lấy ở cấu trúc trước sẽ không bị lấy trùng. Để trống hoặc nhập 0 nếu không lấy.</div>' +
-            getAllNodes().map(function (n) {
+            '<h3 class="card-title mb-2">Chọn cấu trúc cần lấy câu hỏi</h3>' +
+            '<div class="muted mb-2">Chỉ hiển thị cấu trúc bạn chọn. Nhập số câu theo từng dạng và mức độ; các ô để 0 sẽ không lấy câu.</div>' +
+            '<select class="select" data-change="pdf-selected-structure"><option value="">— Chọn chương / bài —</option>' +
+              getAllNodes().filter(function (n) { return !c.bankId || getPath(n.id)[0].id === c.bankId; }).map(function (n) {
+                var depth = Math.max(0, getPath(n.id).length - 1);
+                return '<option value="' + esc(n.id) + '"' + (c.selectedStructureId === n.id ? ' selected' : '') + '>' + new Array(depth + 1).join('— ') + esc(n.name) + '</option>';
+              }).join('') +
+            '</select>' +
+            (c.selectedStructureId && getNodeById(c.selectedStructureId) ? (function () {
+              var n = getNodeById(c.selectedStructureId);
               var descendants = {}; getDescendantIds(n.id).forEach(function (x) { descendants[x] = true; });
               var nodePool = pool.filter(function (q) { return descendants[getQNodeId(q)]; });
               var types = [{code:'mcq',label:'Trắc nghiệm'},{code:'tf',label:'Đúng / Sai'},{code:'short',label:'Trả lời ngắn'}];
               var levels = [{code:'NB',label:'Nhận biết'},{code:'TH',label:'Thông hiểu'},{code:'VD',label:'Vận dụng'},{code:'VDC',label:'Vận dụng cao'}];
-              var body = levels.map(function (lv) {
+              var rows = levels.map(function (lv) {
                 var cells = types.map(function (tp) {
                   var avail = nodePool.filter(function (q) { return q.type === tp.code && (q.level || 'TH') === lv.code; }).length;
                   var nodeLevelCfg = ((c.nodeLevelTypeCounts || {})[n.id] || {});
                   var chosen = Number(((nodeLevelCfg[tp.code] || {})[lv.code]) || 0);
-                  return '<td><span class="muted">' + avail + ' / </span><input class="input" style="max-width:66px;display:inline-block;" type="number" min="0" max="' + avail + '" value="' + chosen + '" data-change="pdf-node-level-count" data-node="' + esc(n.id) + '" data-qtype="' + tp.code + '" data-level="' + lv.code + '" /></td>';
+                  return '<td><span class="muted">' + avail + ' có / </span><input class="input" style="max-width:72px;display:inline-block;" type="number" min="0" max="' + avail + '" value="' + chosen + '" data-change="pdf-node-level-count" data-node="' + esc(n.id) + '" data-qtype="' + tp.code + '" data-level="' + lv.code + '" /></td>';
                 }).join('');
                 return '<tr><td><b>' + lv.label + '</b></td>' + cells + '</tr>';
               }).join('');
-              return '<div class="card mb-2" style="padding:10px 12px;">' +
-                '<div class="row between mb-2"><b>' + esc(n.name) + '</b><span class="muted" style="font-size:11px;">' + nodePool.length + ' câu trong cấu trúc và nhánh con</span></div>' +
-                '<div class="table-wrap"><table class="tbl"><thead><tr><th>Mức độ</th><th>Trắc nghiệm (có / lấy)</th><th>Đúng / Sai (có / lấy)</th><th>Trả lời ngắn (có / lấy)</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
-              '</div>';
-            }).join('') +
+              var selectedTotal = types.reduce(function (sum, tp) {
+                return sum + levels.reduce(function (sub, lv) { return sub + Number((((c.nodeLevelTypeCounts || {})[n.id] || {})[tp.code] || {})[lv.code] || 0); }, 0);
+              }, 0);
+              return '<div class="mt-3"><div class="row between mb-2"><b>' + esc(n.name) + '</b><span class="muted">' + nodePool.length + ' câu có • ' + selectedTotal + ' câu đã chọn</span></div>' +
+                '<div class="table-wrap"><table class="tbl"><thead><tr><th>Mức độ</th><th>Trắc nghiệm</th><th>Đúng / Sai</th><th>Trả lời ngắn</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+            })() : '<div class="muted mt-2">Chọn một cấu trúc để thiết lập số câu.</div>') +
           '</div>' +
           '<div class="card mb-3">' +
             '<h3 class="card-title mb-2">Cách tính điểm</h3>' +
@@ -2207,16 +2215,6 @@
             '</select>' +
             '<div class="muted" style="margin-top:6px;">Mẫu THPT 2025 Toán yêu cầu đúng 12 câu MCQ, 4 câu Đúng/Sai và 6 câu trả lời ngắn (tổng 10 điểm).</div>' +
             '<div class="muted" style="margin-top:6px;">Mẫu THPT Sinh học: 18 MCQ × 0,25; 4 câu Đúng/Sai (mỗi câu tối đa 1 điểm: đúng 1/2/3/4 ý được 0,1/0,25/0,5/1); 6 câu trả lời ngắn × 0,25. Tổng 10 điểm.</div>' +
-          '</div>' +
-          '<div class="card mb-3" style="background:#f8fafc;">' +
-            '<h3 class="card-title mb-2">Tổng số câu theo dạng (chỉ dùng khi không phân bổ ở từng cấu trúc)</h3>' +
-            '<div class="muted mb-2">Nếu đã nhập số câu ở bảng phân bổ từng cấu trúc/mức độ phía trên, hệ thống sẽ ưu tiên chính xác các chỉ tiêu đó và bỏ qua ba ô tổng bên dưới.</div>' +
-            '<div class="grid grid-3">' +
-              '<div><label class="form-label">Trắc nghiệm (MCQ) — có ' + availableMcq + ' câu</label><input class="input" type="number" min="0" max="' + availableMcq + '" value="' + countMcq + '" data-change="pdf-count-mcq" /></div>' +
-              '<div><label class="form-label">Đúng / Sai — có ' + availableTf + ' câu</label><input class="input" type="number" min="0" max="' + availableTf + '" value="' + countTf + '" data-change="pdf-count-tf" /></div>' +
-              '<div><label class="form-label">Trả lời ngắn — có ' + availableShort + ' câu</label><input class="input" type="number" min="0" max="' + availableShort + '" value="' + countShort + '" data-change="pdf-count-short" /></div>' +
-            '</div>' +
-            '<div class="muted" style="margin-top:8px;">Tổng số câu trong mỗi mã đề: <b>' + (countMcq + countTf + countShort) + '</b></div>' +
           '</div>' +
           '<div class="card mb-3">' +
             '<h3 class="card-title mb-2">Thứ tự các phần trong đề</h3>' +
@@ -2843,6 +2841,67 @@
         var excludedSet = {};
         (pdfConfig.excludedNodeIds || []).forEach(function (nid) { getDescendantIds(nid).forEach(function (x) { excludedSet[x] = true; }); });
         var basePool = state.questions.filter(function (q) { return (!pdfConfig.bankId || q.bankId === pdfConfig.bankId) && !excludedSet[getQNodeId(q)]; });
+        if (pdfConfig.structureAllocationEnabled) {
+          var selectedStructure = getNodeById(pdfConfig.selectedStructureId);
+          if (!selectedStructure) { toast('Hãy chọn cấu trúc cần lấy câu hỏi.', 'warning'); return; }
+          var selectedCfg = (pdfConfig.nodeLevelTypeCounts || {})[selectedStructure.id] || {};
+          var selectedDescendants = {}; getDescendantIds(selectedStructure.id).forEach(function (x) { selectedDescendants[x] = true; });
+          var pool = [], usedQuestionIds = {};
+          ['mcq','tf','short'].forEach(function (type) {
+            ['NB','TH','VD','VDC'].forEach(function (level) {
+              var take = Number(((selectedCfg[type] || {})[level]) || 0);
+              if (!take) return;
+              var candidates = basePool.filter(function (q) {
+                return q.type === type && (q.level || 'TH') === level && selectedDescendants[getQNodeId(q)] && !usedQuestionIds[q.id];
+              });
+              if (take > candidates.length) {
+                toast('Cấu trúc "' + selectedStructure.name + '" chỉ có ' + candidates.length + ' câu ' + type.toUpperCase() + ' mức ' + level + '.', 'warning');
+                pool = null;
+                return;
+              }
+              shuffle(candidates).slice(0, take).forEach(function (q) { usedQuestionIds[q.id] = true; pool.push(q); });
+            });
+          });
+          if (!pool) return;
+          if (!pool.length) { toast('Bạn đang chọn 0 câu ở cấu trúc này. Hãy nhập số câu muốn lấy.', 'warning'); return; }
+          var byMcq = pool.filter(function (q) { return q.type === 'mcq'; });
+          var byTf = pool.filter(function (q) { return q.type === 'tf'; });
+          var byShort = pool.filter(function (q) { return q.type === 'short'; });
+          var wantMcq = byMcq.length, wantTf = byTf.length, wantShort = byShort.length;
+          if (pdfConfig.scoreMode === 'thpt2025_math' && (wantMcq !== 12 || wantTf !== 4 || wantShort !== 6)) { toast('Mẫu THPT 2025 môn Toán yêu cầu 12 MCQ, 4 Đúng/Sai và 6 trả lời ngắn.', 'warning'); return; }
+          if (pdfConfig.scoreMode === 'thpt2025_biology' && (wantMcq !== 18 || wantTf !== 4 || wantShort !== 6)) { toast('Mẫu THPT môn Sinh học yêu cầu 18 MCQ, 4 Đúng/Sai và 6 trả lời ngắn.', 'warning'); return; }
+          pdfConfig.variants = [];
+          for (var v = 0; v < pdfConfig.variantCount; v++) {
+            var selectedSections = [
+              { type: 'mcq', questions: shuffle(byMcq) },
+              { type: 'tf', questions: shuffle(byTf) },
+              { type: 'short', questions: shuffle(byShort) }
+            ].filter(function (section) { return section.questions.length > 0; });
+            if (pdfConfig.orderMode === 'random') selectedSections = shuffle(selectedSections);
+            var qs = [];
+            selectedSections.forEach(function (section) {
+              var sectionQuestions = pdfConfig.shuffleQ ? shuffle(section.questions) : section.questions.slice();
+              sectionQuestions.forEach(function (q) { qs.push(Object.assign({}, q, { _sectionType: section.type })); });
+            });
+            pdfConfig.variants.push({
+              code: String(pdfConfig.startCode + v),
+              questions: qs.map(function (q) {
+                var copy = JSON.parse(JSON.stringify(q));
+                if (pdfConfig.shuffleOpt && copy.type === 'mcq' && Array.isArray(copy.options)) {
+                  var idxs = shuffle([0, 1, 2, 3].slice(0, copy.options.length));
+                  copy.options = idxs.map(function (i) { return q.options[i]; });
+                  if (q.optionImages) copy.optionImages = idxs.map(function (i) { return q.optionImages[i] || null; });
+                  copy.correctIndex = idxs.indexOf(q.correctIndex);
+                }
+                return copy;
+              })
+            });
+          }
+          pdfConfig.previewIdx = 0;
+          toast('Đã tạo ' + pdfConfig.variants.length + ' mã đề với đúng ' + pool.length + ' câu theo cấu trúc đã chọn!');
+          renderMain();
+          return;
+        }
         var configuredNodeLevels = Object.keys(pdfConfig.nodeLevelTypeCounts || {}).filter(function (nid) {
           var cfg = pdfConfig.nodeLevelTypeCounts[nid] || {};
           return ['mcq','tf','short'].some(function (type) {
@@ -3206,12 +3265,14 @@
         if (!pdfConfig.nodeTypeCounts[nodeId]) pdfConfig.nodeTypeCounts[nodeId] = { mcq: 0, tf: 0, short: 0 };
         pdfConfig.nodeTypeCounts[nodeId][qType] = Math.max(0, Number(t.value) || 0);
       }
+      else if (ch === 'pdf-selected-structure') { pdfConfig.selectedStructureId = t.value; pdfConfig.structureAllocationEnabled = !!t.value; pdfConfig.variants = []; renderMain(); }
       else if (ch === 'pdf-node-level-count') {
         var nodeId = t.getAttribute('data-node'), qType = t.getAttribute('data-qtype'), level = t.getAttribute('data-level');
         if (!pdfConfig.nodeLevelTypeCounts) pdfConfig.nodeLevelTypeCounts = {};
         if (!pdfConfig.nodeLevelTypeCounts[nodeId]) pdfConfig.nodeLevelTypeCounts[nodeId] = {};
         if (!pdfConfig.nodeLevelTypeCounts[nodeId][qType]) pdfConfig.nodeLevelTypeCounts[nodeId][qType] = {};
         pdfConfig.nodeLevelTypeCounts[nodeId][qType][level] = Math.max(0, Number(t.value) || 0);
+        pdfConfig.structureAllocationEnabled = true;
         pdfConfig.variants = [];
       }
       else if (ch === 'pdf-count-mcq') pdfConfig.countMcq = Math.max(0, Number(t.value) || 0);
