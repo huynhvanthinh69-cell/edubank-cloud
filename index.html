@@ -2110,6 +2110,16 @@
       var countMcq = c.countMcq == null ? availableMcq : c.countMcq;
       var countTf = c.countTf == null ? availableTf : c.countTf;
       var countShort = c.countShort == null ? availableShort : c.countShort;
+      var configuredExamCount = pool.length;
+      if (c.structureAllocationEnabled) {
+        configuredExamCount = 0;
+        var selectedQuota = (c.nodeLevelTypeCounts || {})[c.selectedStructureId] || {};
+        ['mcq','tf','short'].forEach(function (type) {
+          ['NB','TH','VD','VDC'].forEach(function (level) {
+            configuredExamCount += Number(((selectedQuota[type] || {})[level]) || 0);
+          });
+        });
+      }
       var previewHtml = '';
       if (c.variants.length > 0) {
         var v = c.variants[c.previewIdx] || c.variants[0];
@@ -2230,7 +2240,7 @@
             '<label><input type="checkbox" ' + (c.includeKey ? 'checked' : '') + ' data-change="pdf-key" /> Kèm bảng đáp án</label>' +
             '<label><input type="checkbox" ' + (c.includeSol ? 'checked' : '') + ' data-change="pdf-sol" /> Kèm lời giải</label>' +
           '</div>' +
-          '<button type="button" class="btn btn-primary" data-action="gen-pdf">Tạo đề ngẫu nhiên từ ' + pool.length + ' câu</button>' +
+          '<button type="button" class="btn btn-primary" data-action="gen-pdf"' + (c.structureAllocationEnabled && configuredExamCount === 0 ? ' disabled' : '') + '>Tạo đề ngẫu nhiên từ ' + configuredExamCount + ' câu' + (c.structureAllocationEnabled ? ' đã chọn' : ' trong nguồn') + '</button>' +
         '</div>' + previewHtml;
     }
 
@@ -3274,6 +3284,7 @@
         pdfConfig.nodeLevelTypeCounts[nodeId][qType][level] = Math.max(0, Number(t.value) || 0);
         pdfConfig.structureAllocationEnabled = true;
         pdfConfig.variants = [];
+        renderMain();
       }
       else if (ch === 'pdf-count-mcq') pdfConfig.countMcq = Math.max(0, Number(t.value) || 0);
       else if (ch === 'pdf-count-tf') pdfConfig.countTf = Math.max(0, Number(t.value) || 0);
