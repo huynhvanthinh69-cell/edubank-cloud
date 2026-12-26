@@ -3353,9 +3353,18 @@
             const profiles = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
             window.__NDT_APPLY_CLOUD_USERS && window.__NDT_APPLY_CLOUD_USERS(profiles);
           }, function (err) {
-            console.error('Users realtime sync error:', err);
+            console.error('Users realtime sync error:', {
+              code: err && err.code,
+              message: err && err.message,
+              authUid: auth.currentUser && auth.currentUser.uid,
+              authEmail: auth.currentUser && auth.currentUser.email,
+              isAnonymous: auth.currentUser && auth.currentUser.isAnonymous
+            });
             const badge = document.getElementById('cloud-badge-text');
-            if (badge) badge.textContent = 'Lỗi đồng bộ tài khoản';
+            if (badge) {
+              badge.textContent = 'Lỗi tài khoản: ' + String(err && err.code || 'unknown');
+              badge.title = String(err && err.message || 'Không đọc được danh sách tài khoản trên Cloud.');
+            }
           });
           return credential.user;
         };
