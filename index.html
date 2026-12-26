@@ -996,6 +996,7 @@
     var qFilters = { search: '', type: '', level: '', hasImage: '' };
     var selectedQIds = {};
     var moveTargetNodeId = '';
+    var bulkTargetLevel = 'TH';
     var galleryTarget = null;
     var manualDraft = makeEmptyDraft();
     var exInput = '', exParsed = [];
@@ -1686,6 +1687,10 @@
                     }).join('') +
                   '</select>' +
                   '<button type="button" class="btn btn-primary btn-sm" data-action="bulk-move-q">Di chuyển ' + Object.keys(selectedQIds).length + ' câu</button>' +
+                  '<select class="select" style="width:auto;min-width:145px;padding:7px 9px;" data-change="bulk-q-level">' +
+                    LEVELS.map(function (l) { return '<option value="' + l.code + '"' + (bulkTargetLevel === l.code ? ' selected' : '') + '>' + l.label + '</option>'; }).join('') +
+                  '</select>' +
+                  '<button type="button" class="btn btn-soft btn-sm" data-action="bulk-set-q-level">Đổi mức độ ' + Object.keys(selectedQIds).length + ' câu</button>' +
                   '<button type="button" class="btn btn-danger btn-sm" data-action="bulk-del-q">Xoá ' + Object.keys(selectedQIds).length + ' câu</button>'
                 ) : '') +
               '</div>' +
@@ -2623,6 +2628,24 @@
         renderMain();
         return;
       }
+      if (act === 'bulk-set-q-level') {
+        var levelIds = Object.keys(selectedQIds);
+        var targetLevel = LEVEL_MAP[bulkTargetLevel] ? bulkTargetLevel : 'TH';
+        if (!levelIds.length) { toast('Hãy chọn ít nhất một câu hỏi!', 'warning'); return; }
+        var changedCount = 0;
+        state.questions.forEach(function (q) {
+          if (selectedQIds[q.id]) {
+            q.level = targetLevel;
+            changedCount++;
+          }
+        });
+        selectedQIds = {};
+        saveState();
+        var levelLabel = LEVEL_MAP[targetLevel].label;
+        toast('Đã đổi mức độ ' + changedCount + ' câu sang "' + levelLabel + '".');
+        renderMain();
+        return;
+      }
       if (act === 'bulk-del-q') {
         var count = Object.keys(selectedQIds).length;
         openConfirmModal('Xoá câu hỏi đã chọn?', 'Bạn sắp xoá <b>' + count + '</b> câu hỏi đã chọn.', 'Xoá ngay', function () {
@@ -3002,6 +3025,7 @@
       else if (ch === 'q-type') { qFilters.type = t.value; renderMain(); }
       else if (ch === 'q-level') { qFilters.level = t.value; renderMain(); }
       else if (ch === 'move-q-target') { moveTargetNodeId = t.value; }
+      else if (ch === 'bulk-q-level') { bulkTargetLevel = t.value; }
       else if (ch === 'q-has-image') { qFilters.hasImage = t.value; renderMain(); }
       else if (ch === 'sel-q') { var qid = t.getAttribute('data-id'); if (t.checked) selectedQIds[qid] = true; else delete selectedQIds[qid]; renderMain(); }
       else if (ch === 'm-node') manualDraft.nodeId = t.value;
