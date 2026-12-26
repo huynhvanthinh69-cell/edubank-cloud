@@ -1645,7 +1645,10 @@
                 '<span class="badge b-th">TH: ' + stats.TH + '</span>' +
                 '<span class="badge b-vd">VD: ' + stats.VD + '</span>' +
                 '<span class="badge b-vdc">VDC: ' + stats.VDC + '</span>' +
-                '<span style="margin-left:auto;font-size:12px;font-weight:700;">Hiển thị: ' + filteredQs.length + ' câu</span>' +
+                '<label style="margin-left:auto;font-size:12px;font-weight:600;display:flex;align-items:center;gap:5px;cursor:pointer;">' +
+                  '<input type="checkbox" data-change="select-all-q" ' + (filteredQs.length && filteredQs.every(function (q) { return !!selectedQIds[q.id]; }) ? 'checked' : '') + ' /> Chọn tất cả (' + filteredQs.length + ' câu)' +
+                '</label>' +
+                '<span style="font-size:12px;font-weight:700;">Hiển thị: ' + filteredQs.length + ' câu</span>' +
               '</div>' +
             '</div>' +
 
@@ -3023,6 +3026,11 @@
       if (!ch) return;
       if (ch === 'toggle-desc') { includeDescendants = t.checked; renderMain(); }
       else if (ch === 'q-type') { qFilters.type = t.value; renderMain(); }
+      else if (ch === 'select-all-q') {
+        if (t.checked) filteredQs.forEach(function (q) { selectedQIds[q.id] = true; });
+        else filteredQs.forEach(function (q) { delete selectedQIds[q.id]; });
+        renderMain();
+      }
       else if (ch === 'q-level') { qFilters.level = t.value; renderMain(); }
       else if (ch === 'move-q-target') { moveTargetNodeId = t.value; }
       else if (ch === 'bulk-q-level') { bulkTargetLevel = t.value; }
