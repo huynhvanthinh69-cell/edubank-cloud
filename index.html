@@ -1701,6 +1701,7 @@
                     }).join('') +
                   '</select>' +
                   '<button type="button" class="btn btn-primary btn-sm" data-action="bulk-move-q">Di chuyển ' + Object.keys(selectedQIds).length + ' câu</button>' +
+                  '<button type="button" class="btn btn-soft btn-sm" data-action="bulk-copy-q">Sao chép ' + Object.keys(selectedQIds).length + ' câu</button>' +
                   '<select class="select" style="width:auto;min-width:145px;padding:7px 9px;" data-change="bulk-q-level">' +
                     LEVELS.map(function (l) { return '<option value="' + l.code + '"' + (bulkTargetLevel === l.code ? ' selected' : '') + '>' + l.label + '</option>'; }).join('') +
                   '</select>' +
@@ -2643,6 +2644,34 @@
         expandedNodes[destination.id] = true;
         saveState();
         toast('Đã di chuyển ' + movedCount + ' câu hỏi đến "' + destination.name + '"!');
+        renderMain();
+        return;
+      }
+      if (act === 'bulk-copy-q') {
+        var copyIds = Object.keys(selectedQIds);
+        var copyDestination = getNodeById(moveTargetNodeId);
+        if (!copyIds.length) { toast('Hãy chọn ít nhất một câu hỏi!', 'warning'); return; }
+        if (!copyDestination) { toast('Hãy chọn ngân hàng hoặc cấu trúc đích!', 'warning'); return; }
+        var copyPath = getPath(copyDestination.id);
+        var copyBankId = copyPath.length ? copyPath[0].id : copyDestination.id;
+        var copiedCount = 0;
+        var originals = state.questions.filter(function (q) { return !!selectedQIds[q.id]; });
+        originals.forEach(function (q) {
+          var copy = JSON.parse(JSON.stringify(q));
+          copy.id = uid('q');
+          copy.nodeId = copyDestination.id;
+          copy.bankId = copyBankId;
+          copy.copiedFromId = q.id;
+          copy.createdAt = new Date().toISOString();
+          state.questions.push(copy);
+          copiedCount++;
+        });
+        selectedQIds = {};
+        moveTargetNodeId = '';
+        selectedNodeId = copyDestination.id;
+        expandedNodes[copyDestination.id] = true;
+        saveState();
+        toast('Đã sao chép ' + copiedCount + ' câu hỏi đến "' + copyDestination.name + '". Câu gốc vẫn được giữ nguyên!');
         renderMain();
         return;
       }
