@@ -2200,7 +2200,7 @@
                 return '<tr><td><b>' + lv.label + '</b></td>' + cells + '</tr>';
               }).join('');
               var selectedTotal = types.reduce(function (sum, tp) {
-                return sum + levels.reduce(function (sub, lv) { return sub + Number((((c.nodeLevelTypeCounts || {})[n.id] || {})[tp.code] || {})[lv.code] || 0); }, 0);
+                return sum + levels.reduce(function (sub, lv) { var nodeCfg = ((c.nodeLevelTypeCounts || {})[n.id] || {}); var typeCfg = nodeCfg[tp.code] || {}; return sub + (Number(typeCfg[lv.code]) || 0); }, 0);
               }, 0);
               return '<div class="mt-3"><div class="row between mb-2"><b>' + esc(n.name) + '</b><span class="muted">' + nodePool.length + ' câu có • ' + selectedTotal + ' câu đã chọn</span></div>' +
                 '<div class="table-wrap"><table class="tbl"><thead><tr><th>Mức độ</th><th>Trắc nghiệm</th><th>Đúng / Sai</th><th>Trả lời ngắn</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
@@ -3249,7 +3249,7 @@
           fw.text().then(function (txt) { azotaInput = txt; renderMain(); });
         }
       }
-      else if (ch === 'pdf-bank') { pdfConfig.bankId = t.value; renderMain(); }
+      else if (ch === 'pdf-bank') { pdfConfig.bankId = t.value; pdfConfig.selectedStructureId = ''; pdfConfig.structureAllocationEnabled = false; pdfConfig.variants = []; renderMain(); }
       else if (ch === 'pdf-node-count') {
         var nid = t.getAttribute('data-node');
         if (!pdfConfig.nodeCounts) pdfConfig.nodeCounts = {};
