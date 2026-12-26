@@ -2176,20 +2176,26 @@
             '<div><label class="form-label">Thời gian (phút)</label><input class="input" type="number" min="5" value="' + c.duration + '" data-change="pdf-dur" /></div>' +
           '</div>' +
           '<div class="card mb-3">' +
-            '<h3 class="card-title mb-2">Chọn cấu trúc và số câu cần lấy</h3>' +
-            '<div class="muted mb-2">Nhập riêng số câu Trắc nghiệm, Đúng/Sai và Trả lời ngắn cho từng chương/bài. Mỗi dòng chỉ lấy câu thuộc cấu trúc đó; nhập 0 nếu không lấy dạng đó. Cấu trúc cha bao gồm các bài con và câu hỏi không bị lấy trùng.</div>' +
-            '<div class="table-wrap"><table class="tbl"><thead><tr><th>Chương / Bài</th><th>MCQ có / lấy</th><th>Đ/S có / lấy</th><th>TLN có / lấy</th></tr></thead><tbody>' +
+            '<h3 class="card-title mb-2">Phân bổ câu hỏi theo từng cấu trúc và mức độ</h3>' +
+            '<div class="muted mb-2">Nhập số câu cần lấy ở từng ô. Mỗi cấu trúc được phân bổ riêng theo dạng câu và mức độ NB, TH, VD, VDC. Cấu trúc cha bao gồm các bài con; câu đã lấy ở cấu trúc trước sẽ không bị lấy trùng. Để trống hoặc nhập 0 nếu không lấy.</div>' +
             getAllNodes().map(function (n) {
               var descendants = {}; getDescendantIds(n.id).forEach(function (x) { descendants[x] = true; });
               var nodePool = pool.filter(function (q) { return descendants[getQNodeId(q)]; });
-              var types = ['mcq','tf','short'], labels = ['MCQ','TF','SHORT'];
-              var cells = types.map(function (type, ti) {
-                var avail = nodePool.filter(function (q) { return q.type === type; }).length;
-                var chosen = Number((((c.nodeTypeCounts || {})[n.id] || {})[type]) || 0);
-                return '<td><span class="muted">' + avail + ' / </span><input class="input" style="max-width:68px;display:inline-block;" type="number" min="0" max="' + avail + '" value="' + chosen + '" data-change="pdf-node-type-count" data-node="' + esc(n.id) + '" data-qtype="' + type + '" /></td>';
+              var types = [{code:'mcq',label:'Trắc nghiệm'},{code:'tf',label:'Đúng / Sai'},{code:'short',label:'Trả lời ngắn'}];
+              var levels = [{code:'NB',label:'Nhận biết'},{code:'TH',label:'Thông hiểu'},{code:'VD',label:'Vận dụng'},{code:'VDC',label:'Vận dụng cao'}];
+              var body = levels.map(function (lv) {
+                var cells = types.map(function (tp) {
+                  var avail = nodePool.filter(function (q) { return q.type === tp.code && (q.level || 'TH') === lv.code; }).length;
+                  var chosen = Number((((((c.nodeLevelTypeCounts || {})[n.id] || {})[tp.code] || {})[lv.code]) || 0);
+                  return '<td><span class="muted">' + avail + ' / </span><input class="input" style="max-width:66px;display:inline-block;" type="number" min="0" max="' + avail + '" value="' + chosen + '" data-change="pdf-node-level-count" data-node="' + esc(n.id) + '" data-qtype="' + tp.code + '" data-level="' + lv.code + '" /></td>';
+                }).join('');
+                return '<tr><td><b>' + lv.label + '</b></td>' + cells + '</tr>';
               }).join('');
-              return '<tr><td>' + esc(n.name) + '</td>' + cells + '</tr>';
-            }).join('') + '</tbody></table></div>' +
+              return '<div class="card mb-2" style="padding:10px 12px;">' +
+                '<div class="row between mb-2"><b>' + esc(n.name) + '</b><span class="muted" style="font-size:11px;">' + nodePool.length + ' câu trong cấu trúc và nhánh con</span></div>' +
+                '<div class="table-wrap"><table class="tbl"><thead><tr><th>Mức độ</th><th>Trắc nghiệm (có / lấy)</th><th>Đúng / Sai (có / lấy)</th><th>Trả lời ngắn (có / lấy)</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
+              '</div>';
+            }).join('') +
           '</div>' +
           '<div class="card mb-3">' +
             '<h3 class="card-title mb-2">Cách tính điểm</h3>' +
@@ -2835,12 +2841,40 @@
         var excludedSet = {};
         (pdfConfig.excludedNodeIds || []).forEach(function (nid) { getDescendantIds(nid).forEach(function (x) { excludedSet[x] = true; }); });
         var basePool = state.questions.filter(function (q) { return (!pdfConfig.bankId || q.bankId === pdfConfig.bankId) && !excludedSet[getQNodeId(q)]; });
+        var configuredNodeLevels = Object.keys(pdfConfig.nodeLevelTypeCounts || {}).filter(function (nid) {
+          var cfg = pdfConfig.nodeLevelTypeCounts[nid] || {};
+          return ['mcq','tf','short'].some(function (type) {
+            return ['NB','TH','VD','VDC'].some(function (level) { return Number((cfg[type] || {})[level] || 0) > 0; });
+          });
+        });
         var configuredNodeTypes = Object.keys(pdfConfig.nodeTypeCounts || {}).filter(function (nid) {
           var cfg = pdfConfig.nodeTypeCounts[nid] || {};
           return Number(cfg.mcq || 0) + Number(cfg.tf || 0) + Number(cfg.short || 0) > 0;
         });
         var pool = [], usedQuestionIds = {};
-        if (configuredNodeTypes.length) {
+        if (configuredNodeLevels.length) {
+          for (var nli = 0; nli < configuredNodeLevels.length; nli++) {
+            var levelNodeId = configuredNodeLevels[nli], levelCfg = pdfConfig.nodeLevelTypeCounts[levelNodeId] || {};
+            var levelDescendants = {}; getDescendantIds(levelNodeId).forEach(function (x) { levelDescendants[x] = true; });
+            ['mcq','tf','short'].forEach(function (type) {
+              ['NB','TH','VD','VDC'].forEach(function (level) {
+                var take = Number(((levelCfg[type] || {})[level]) || 0);
+                if (!take) return;
+                var candidates = basePool.filter(function (q) {
+                  return q.type === type && (q.level || 'TH') === level && levelDescendants[getQNodeId(q)] && !usedQuestionIds[q.id];
+                });
+                if (take > candidates.length) {
+                  toast('Cấu trúc "' + ((getNodeById(levelNodeId) || {}).name || 'không xác định') + '" chỉ có ' + candidates.length + ' câu ' + type.toUpperCase() + ' mức ' + level + '.', 'warning');
+                  pool = null;
+                  return;
+                }
+                shuffle(candidates).slice(0, take).forEach(function (q) { usedQuestionIds[q.id] = true; pool.push(q); });
+              });
+            });
+            if (!pool) return;
+          }
+          if (!pool) return;
+        } else if (configuredNodeTypes.length) {
           for (var ni = 0; ni < configuredNodeTypes.length; ni++) {
             var nid = configuredNodeTypes[ni], cfg = pdfConfig.nodeTypeCounts[nid] || {};
             var descendants = {}; getDescendantIds(nid).forEach(function (x) { descendants[x] = true; });
@@ -2876,9 +2910,9 @@
         var byMcq = pool.filter(function (q) { return q.type === 'mcq'; });
         var byTf = pool.filter(function (q) { return q.type === 'tf'; });
         var byShort = pool.filter(function (q) { return q.type === 'short'; });
-        var wantMcq = configuredNodeTypes.length ? byMcq.length : (pdfConfig.countMcq == null ? byMcq.length : pdfConfig.countMcq);
-        var wantTf = configuredNodeTypes.length ? byTf.length : (pdfConfig.countTf == null ? byTf.length : pdfConfig.countTf);
-        var wantShort = configuredNodeTypes.length ? byShort.length : (pdfConfig.countShort == null ? byShort.length : pdfConfig.countShort);
+        var wantMcq = (configuredNodeLevels.length || configuredNodeTypes.length) ? byMcq.length : (pdfConfig.countMcq == null ? byMcq.length : pdfConfig.countMcq);
+        var wantTf = (configuredNodeLevels.length || configuredNodeTypes.length) ? byTf.length : (pdfConfig.countTf == null ? byTf.length : pdfConfig.countTf);
+        var wantShort = (configuredNodeLevels.length || configuredNodeTypes.length) ? byShort.length : (pdfConfig.countShort == null ? byShort.length : pdfConfig.countShort);
         if (wantMcq + wantTf + wantShort < 1) { toast('Hãy chọn ít nhất 1 câu hỏi!', 'warning'); return; }
         if (pdfConfig.scoreMode === 'thpt2025_math' && (wantMcq !== 12 || wantTf !== 4 || wantShort !== 6)) {
           toast('Mẫu THPT 2025 môn Toán yêu cầu 12 MCQ, 4 Đúng/Sai và 6 trả lời ngắn.', 'warning'); return;
@@ -3165,6 +3199,14 @@
         if (!pdfConfig.nodeTypeCounts) pdfConfig.nodeTypeCounts = {};
         if (!pdfConfig.nodeTypeCounts[nodeId]) pdfConfig.nodeTypeCounts[nodeId] = { mcq: 0, tf: 0, short: 0 };
         pdfConfig.nodeTypeCounts[nodeId][qType] = Math.max(0, Number(t.value) || 0);
+      }
+      else if (ch === 'pdf-node-level-count') {
+        var nodeId = t.getAttribute('data-node'), qType = t.getAttribute('data-qtype'), level = t.getAttribute('data-level');
+        if (!pdfConfig.nodeLevelTypeCounts) pdfConfig.nodeLevelTypeCounts = {};
+        if (!pdfConfig.nodeLevelTypeCounts[nodeId]) pdfConfig.nodeLevelTypeCounts[nodeId] = {};
+        if (!pdfConfig.nodeLevelTypeCounts[nodeId][qType]) pdfConfig.nodeLevelTypeCounts[nodeId][qType] = {};
+        pdfConfig.nodeLevelTypeCounts[nodeId][qType][level] = Math.max(0, Number(t.value) || 0);
+        pdfConfig.variants = [];
       }
       else if (ch === 'pdf-count-mcq') pdfConfig.countMcq = Math.max(0, Number(t.value) || 0);
       else if (ch === 'pdf-count-tf') pdfConfig.countTf = Math.max(0, Number(t.value) || 0);
