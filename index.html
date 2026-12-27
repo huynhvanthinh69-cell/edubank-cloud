@@ -737,23 +737,32 @@
       if (!el) return;
       attempt = attempt || 0;
       if (typeof window.renderMathInElement !== 'function') {
-        // Trên điện thoại/mạng chậm, CDN KaTeX có thể tải sau lần render đầu tiên.
         if (attempt < 40 && el.isConnected) {
           if (mathRenderRetryTimer) clearTimeout(mathRenderRetryTimer);
-          mathRenderRetryTimer = setTimeout(function () {
-            renderMath(el, attempt + 1);
-          }, 250);
+          mathRenderRetryTimer = setTimeout(function () { renderMath(el, attempt + 1); }, 250);
         }
         return;
       }
       try {
         window.renderMathInElement(el, {
           delimiters: [
-            { left: '$', right: '$', display: true },
+            { left: '$$', right: '$$', display: true },
             { left: '\\[', right: '\\]', display: true },
             { left: '\\(', right: '\\)', display: false },
-            { left: '
+            { left: '$', right: '$', display: false }
+          ],
+          throwOnError: false,
+          strict: 'ignore'
+        });
+      } catch (e) {}
+    }
 
+    window.addEventListener('load', function () {
+      var main = document.getElementById('main-content');
+      if (main) renderMath(main);
+      var modal = document.getElementById('modal-root');
+      if (modal) renderMath(modal);
+    });
     function toast(msg, type) {
       var root = document.getElementById('toast-root');
       if (!root) return;
